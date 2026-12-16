@@ -1,38 +1,68 @@
-// Top 10 per game, saved in this browser (localStorage).
+// One scoring scale for every game: each is worth up to 1000 points.
+// A player's total is their best Quickdraw + best Capy Hop + best Nova Squadron (max 3000).
 const Scores = (() => {
   const KEY = 'iot-arcade-scores';
-  let data = {};
-  try {
-    data = JSON.parse(localStorage.getItem(KEY)) || {};
-  } catch { /* storage blocked or damaged: start empty */ }
+  const NOVA_KEY = 'novaSquadron.board.v2';   // Nova Squadron keeps its own list of runs
+  const GAME_IDS = ['quickdraw', 'lantern', 'nova'];
 
-  // Nova Squadron saves its own board; show its top 10 here too
-  function novaList() {
+  // raw result -> points. Change these to make a game harder or easier to max out.
+  const RULES = {
+    quickdraw: (ms) => (650 - ms) * 2,       // 150 ms average or faster = 1000
+    lantern: (reeds) => reeds * 40,          // 25 reeds = 1000
+    nova: (score) => score / 10,             // 10,000 in Nova = 1000
+  };
+  const points = (game, raw) => Math.round(Math.max(0, Math.min(1000, RULES[game](raw))));
+
+  const read = (key, fallback) => {
     try {
-      return JSON.parse(localStorage.getItem('novaSquadron.board.v2') || '[]')
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 10)
-        .map((e) => ({ name: String(e.name), score: Number(e.score), device: `wave ${e.wave || 1}` }));
+      return JSON.parse(localStorage.getItem(key)) || fallback;
     } catch {
-      return [];
+      return fallback;                        // storage blocked or damaged
     }
+  };
+  const write = (key, value) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch { /* the score is not kept */ }
+  };
+  const runs = (game) => {
+    const all = game === 'nova' ? read(NOVA_KEY, []) : read(KEY, {})[game];
+    return Array.isArray(all) ? all : [];
+  };
+
+  // every player with their best points in each game, highest total first
+  function table() {
+    const players = new Map();
+    for (const game of GAME_IDS) {
+      for (const run of runs(game)) {
+        const id = String(run.id || 'guest');
+        const key = id.toLowerCase();
+        const player = players.get(key) || { id, name: String(run.name), best: {}, total: 0 };
+        player.best[game] = Math.max(player.best[game] || 0, points(game, Number(run.score) || 0));
+        players.set(key, player);
+      }
+    }
+    for (const p of players.values()) p.total = GAME_IDS.reduce((sum, g) => sum + (p.best[g] || 0), 0);
+    return [...players.values()].sort((a, b) => b.total - a.total);
   }
-  const list = (game) => (game === 'nova' ? novaList() : Array.isArray(data[game]) ? data[game] : []);
-  const better = (a, b, lowWins) => (lowWins ? a < b : a > b);
 
   return {
-    list,
-    qualifies(game, score, lowWins) {
-      const rows = list(game);
-      return rows.length < 10 || better(score, rows[rows.length - 1].score, lowWins);
+    points,
+    table,
+    player: (id) => table().find((p) => p.id.toLowerCase() === String(id).toLowerCase()),
+    // the best single player of one game, for the cabinet's HI line
+    top(game) {
+      const rows = table().filter((p) => p.best[game] !== undefined);
+      return rows.sort((a, b) => b.best[game] - a.best[game])[0];
     },
-    add(game, entry, lowWins) {
-      data[game] = [...list(game), entry]
-        .sort((a, b) => (lowWins ? a.score - b.score : b.score - a.score))
-        .slice(0, 10);
-      try {
-        localStorage.setItem(KEY, JSON.stringify(data));
-      } catch { /* still shown until the page closes */ }
+    add(game, entry) {
+      if (game === 'nova') return write(NOVA_KEY, [...runs('nova'), { ...entry, ts: Date.now() }].slice(-1000));
+      const data = read(KEY, {});
+      const same = (r) => String(r.id).toLowerCase() === entry.id.toLowerCase();
+      const better = (a, b) => (points(game, a.score) >= points(game, b.score) ? a : b);
+      const best = runs(game).filter(same).reduce(better, entry);
+      data[game] = [...runs(game).filter((r) => !same(r)), best];
+      write(KEY, data);
     },
   };
 })();

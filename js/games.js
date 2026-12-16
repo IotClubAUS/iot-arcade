@@ -1,10 +1,59 @@
-// The three games. Each has create() -> { update(dt, presses), draw(ctx), over, score, result }
+// Canvas games. Each has create() -> { update(dt, presses), draw(ctx), over, score, result }
 const W = 960, H = 540;
-const COLORS = { bg: '#15182a', text: '#e8e6f0', dim: '#a7a9c2', accent: '#ffb84d', cool: '#7ad7ff', bad: '#ff6b6b', good: '#7ee08a' };
+// Same palette and fonts as Nova Squadron
+const COLORS = { bg: '#04060d', panel: '#0a1020', line: '#2a3a5f', text: '#e6ecff', dim: '#8d9ac0', accent: '#ffb238', cool: '#4fe3ff', bad: '#ff4d5e', good: '#7dffb0' };
+const TITLE_FONT = 'Orbitron, monospace';
+const BODY_FONT = 'Rajdhani, system-ui, sans-serif';
+document.fonts?.load(`900 40px ${TITLE_FONT}`).catch(() => {});
+document.fonts?.load(`600 20px ${BODY_FONT}`).catch(() => {});
+
+// Nebula, ringed planet and drifting stars, shared by every screen
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const nebula = document.createElement('canvas');
+nebula.width = W;
+nebula.height = H;
+{
+  const n = nebula.getContext('2d');
+  for (const [x, y, r, c] of [[200, 120, 320, '110,60,200,0.24'], [760, 400, 380, '20,140,190,0.20'], [520, 260, 260, '200,60,120,0.12']]) {
+    const g = n.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${c})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    n.fillStyle = g;
+    n.fillRect(0, 0, W, H);
+  }
+}
+
+function drawSpace(ctx, planet = true) {
+  const t = calm ? 0 : performance.now() / 1000;
+  ctx.fillStyle = COLORS.bg;
+  ctx.fillRect(0, 0, W, H);
+  ctx.drawImage(nebula, 0, 0);
+  if (planet) {
+    const g = ctx.createRadialGradient(845, 75, 5, 865, 95, 58);
+    g.addColorStop(0, '#f2a86b');
+    g.addColorStop(0.55, '#a4523a');
+    g.addColorStop(1, '#2a1018');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(865, 95, 55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffbe7870';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(865, 95, 94, 20, -0.35, 0, Math.PI);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 80; i++) {
+    const speed = 6 + (i % 3) * 14;
+    const x = (((i * 197 - t * speed) % W) + W) % W;
+    ctx.fillStyle = i % 3 === 2 ? '#dfe9ffcc' : '#9fb3e877';
+    ctx.fillRect(x, (i * 83) % H, 1 + (i % 3) * 0.6, 1 + (i % 3) * 0.6);
+  }
+}
 
 function text(ctx, str, x, y, size = 24, color = COLORS.text, align = 'center') {
   ctx.fillStyle = color;
-  ctx.font = `600 ${size}px system-ui, sans-serif`;
+  ctx.font = size >= 40 ? `900 ${size}px ${TITLE_FONT}` : `600 ${size + 2}px ${BODY_FONT}`;
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
   ctx.fillText(str, x, y);
@@ -31,6 +80,8 @@ function quickdraw() {
     Input.send('RESET');
   }
   function finishRound(msg, c) {
+    if (c === COLORS.good) Sound.point();
+    else Sound.bad();
     state = 'show';
     timer = 1.4;
     message = msg;
@@ -42,6 +93,8 @@ function quickdraw() {
     over: false,
     score: null,
     result: '',
+    // after a pause, replay the round so waiting time never counts
+    resume() { if (state !== 'show') arm(); },
     update(dt, presses) {
       const press = presses.find((p) => p.action === 'a');
       timer -= dt;
@@ -49,6 +102,7 @@ function quickdraw() {
         if (press) finishRound('False start! Round lost.', COLORS.bad);
         else if (timer <= 0) {
           state = 'draw';
+          Sound.draw();
           timer = 3;
           goAt = performance.now();
           Input.send('GO');
@@ -79,8 +133,11 @@ function quickdraw() {
       }
     },
     draw(ctx) {
-      ctx.fillStyle = state === 'draw' ? '#7a3b00' : COLORS.bg;
-      ctx.fillRect(0, 0, W, H);
+      drawSpace(ctx);
+      if (state === 'draw') {
+        ctx.fillStyle = '#ffb23840';
+        ctx.fillRect(0, 0, W, H);
+      }
       text(ctx, `Round ${round} of ${ROUNDS}`, W / 2, 60, 24, COLORS.dim);
       if (state === 'wait') {
         text(ctx, 'Wait for it...', W / 2, H / 2, 56);
@@ -92,7 +149,17 @@ function quickdraw() {
   return game;
 }
 
-// ---------------------------------------------------------------- Lantern Hop
+// ---------------------------------------------------------------- Capy Hop
+// The cabinet's pixel capybara (SPRITES.lantern, facing right), tilting as it rises and falls
+const BLADES = ['..ccccowwww.', '....ccoww...', '.....cow....', '....ccoww...'];
+function drawCapybara(ctx, x, y, tilt, spin) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+  sprite(ctx, [BLADES[Math.floor(spin) % BLADES.length], ...SPRITES.lantern.slice(1)], 0, -5, 5);
+  ctx.restore();
+}
+
 function lanternHop() {
   const X = 240, R = 16, GAP = 170, WIDTH = 80, SPACING = 320;
   let y = H / 2, vy = 0, started = false, t = 0;
@@ -109,6 +176,7 @@ function lanternHop() {
       if (presses.some((p) => p.action === 'a' || p.action === 'up')) {
         started = true;
         vy = -420;
+        Sound.hop();
       }
       if (!started) return;
       vy += 1300 * dt;
@@ -119,6 +187,7 @@ function lanternHop() {
         if (!r.passed && r.x + WIDTH < X - R) {
           r.passed = true;
           game.score++;
+          Sound.point();
         }
         const overlaps = X + R > r.x && X - R < r.x + WIDTH;
         if (overlaps && (y - R < r.gap - GAP / 2 || y + R > r.gap + GAP / 2)) game.over = true;
@@ -128,25 +197,23 @@ function lanternHop() {
         addReed(reeds[reeds.length - 1].x + SPACING);
       }
       if (y + R > H || y - R < 0) game.over = true;
-      if (game.over) game.result = `You passed ${game.score} reeds`;
+      if (game.over) {
+        game.result = `You passed ${game.score} reeds`;
+        Sound.bad();
+      }
     },
     draw(ctx) {
-      ctx.fillStyle = '#101b2d';
-      ctx.fillRect(0, 0, W, H);
-      for (let i = 0; i < 40; i++) circle(ctx, (i * 173) % W, (i * 97) % (H - 100), 1.5, '#ffffff55');
+      drawSpace(ctx, false);
       for (const r of reeds) {
-        ctx.fillStyle = '#2f7d5b';
+        ctx.fillStyle = '#1c3a5e';
         ctx.fillRect(r.x, 0, WIDTH, r.gap - GAP / 2);
         ctx.fillRect(r.x, r.gap + GAP / 2, WIDTH, H);
-        ctx.fillStyle = '#48a878';
+        ctx.fillStyle = COLORS.cool;
         ctx.fillRect(r.x - 6, r.gap - GAP / 2 - 14, WIDTH + 12, 14);
         ctx.fillRect(r.x - 6, r.gap + GAP / 2, WIDTH + 12, 14);
       }
-      circle(ctx, X - 4, y, R + 10 + Math.sin(t * 8) * 3, '#ffe27a33');   // glow
-      circle(ctx, X - 8, y, R - 3, '#ffe27a');                            // lantern tail
-      circle(ctx, X + 8, y - 3, R - 6, '#5b4a7a');                        // head
-      circle(ctx, X + 12, y - 6, 3, '#fff');
-      circle(ctx, X - 2, y - 16 + Math.sin(t * 30) * 4, 8, '#cfe9ffaa');  // wing
+      // the turbine spins faster while climbing
+      drawCapybara(ctx, X, y, Math.max(-0.3, Math.min(0.4, vy / 1400)), t * (vy < 0 ? 24 : 12));
       text(ctx, String(game.score), W / 2, 50, 48);
       if (!started) text(ctx, 'Press to hop', W / 2, H / 2 + 90, 28, COLORS.accent);
     },
@@ -154,98 +221,9 @@ function lanternHop() {
   return game;
 }
 
-// ---------------------------------------------------------------- Starfall
-function starfall() {
-  let x = W / 2, lives = 3, t = 0, cooldown = 0, spawn = 1, safe = 0;
-  let shots = [], rocks = [], sparks = [];
-  const Y = H - 50;
-
-  const game = {
-    over: false,
-    score: 0,
-    result: '',
-    update(dt) {
-      t += dt;
-      safe -= dt;
-      cooldown -= dt;
-      spawn -= dt;
-
-      const oneButton = Input.device === 'esp32';
-      let dir = (Input.held('right') ? 1 : 0) - (Input.held('left') ? 1 : 0);
-      if (oneButton) dir = Input.held('a') ? 1 : -1;    // hold = right, release = left
-      x = Math.max(24, Math.min(W - 24, x + dir * 420 * dt));
-
-      if ((oneButton || Input.held('a')) && cooldown <= 0) {
-        shots.push({ x, y: Y - 24 });
-        cooldown = 0.22;
-      }
-      if (spawn <= 0) {
-        const r = rand(16, 34);
-        rocks.push({ x: rand(r, W - r), y: -r, r, vx: rand(-40, 40), vy: rand(90, 150) + t * 2 });
-        spawn = Math.max(0.3, 1 - t * 0.01);
-      }
-
-      shots.forEach((s) => { s.y -= 620 * dt; });
-      sparks.forEach((s) => { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; });
-
-      for (const rock of rocks) {
-        rock.x += rock.vx * dt;
-        rock.y += rock.vy * dt;
-        if (rock.x < rock.r || rock.x > W - rock.r) rock.vx *= -1;
-        const shot = shots.find((s) => !s.used && Math.hypot(s.x - rock.x, s.y - rock.y) < rock.r + 4);
-        if (shot) {
-          shot.used = rock.dead = true;
-          game.score += 10;
-          for (let i = 0; i < 8; i++) sparks.push({ x: rock.x, y: rock.y, vx: rand(-160, 160), vy: rand(-160, 160), life: 0.4 });
-        } else if (Math.hypot(x - rock.x, Y - rock.y) < rock.r + 16 || rock.y > H + rock.r) {
-          rock.dead = true;
-          if (safe <= 0) {
-            lives--;
-            safe = 1.5;
-          }
-        }
-      }
-      shots = shots.filter((s) => !s.used && s.y > 0);
-      rocks = rocks.filter((r) => !r.dead);
-      sparks = sparks.filter((s) => s.life > 0);
-
-      if (lives <= 0) {
-        game.over = true;
-        game.result = `${game.score} points`;
-      }
-    },
-    draw(ctx) {
-      ctx.fillStyle = '#0b0d17';
-      ctx.fillRect(0, 0, W, H);
-      for (let i = 0; i < 60; i++) circle(ctx, (i * 211) % W, ((i * 131) + t * (20 + (i % 3) * 25)) % H, 1.2, '#ffffff66');
-      shots.forEach((s) => { ctx.fillStyle = COLORS.cool; ctx.fillRect(s.x - 2, s.y - 8, 4, 14); });
-      rocks.forEach((r) => {
-        circle(ctx, r.x, r.y, r.r, '#8d6e63');
-        circle(ctx, r.x - r.r * 0.3, r.y - r.r * 0.2, r.r * 0.25, '#6d534a');
-      });
-      sparks.forEach((s) => circle(ctx, s.x, s.y, 3, COLORS.accent));
-      if (safe <= 0 || Math.floor(t * 10) % 2) {
-        ctx.fillStyle = COLORS.accent;
-        ctx.beginPath();
-        ctx.moveTo(x, Y - 24);
-        ctx.lineTo(x + 20, Y + 16);
-        ctx.lineTo(x, Y + 6);
-        ctx.lineTo(x - 20, Y + 16);
-        ctx.fill();
-      }
-      text(ctx, `Score ${game.score}`, 20, 30, 24, COLORS.text, 'left');
-      text(ctx, `Lives ${lives}`, W - 20, 30, 24, COLORS.text, 'right');
-      if (t < 4) text(ctx, oneButtonHint(), W / 2, H / 2, 24, COLORS.dim);
-    },
-  };
-  const oneButtonHint = () => (Input.device === 'esp32' ? 'Hold to go right, release to go left' : 'Left / right to move, hold fire to shoot');
-  return game;
-}
-
 const GAMES = [
   { id: 'quickdraw', name: 'Quickdraw', about: 'Reaction duel. Lowest average wins.', create: quickdraw, lowWins: true, unit: ' ms' },
-  { id: 'lantern', name: 'Lantern Hop', about: 'Keep the firefly clear of the reeds.', create: lanternHop, lowWins: false, unit: '' },
-  { id: 'starfall', name: 'Starfall', about: 'Blast the falling rocks.', create: starfall, lowWins: false, unit: '' },
-  // its own page, with its own leaderboard; needs more than the one ESP32 button
+  { id: 'lantern', name: 'Capy Hop', about: 'Keep the capybara clear of the reeds.', create: lanternHop, lowWins: false, unit: '' },
+  // its own page (nova/), with its own leaderboard
   { id: 'nova', name: 'Nova Squadron', about: 'Take down the armada.', href: 'nova/', lowWins: false, unit: '' },
 ];

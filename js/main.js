@@ -1,179 +1,311 @@
-// Screens: menu -> game -> name entry -> leaderboard
+// Screens: pilot check-in -> menu -> game (canvas, or embedded page) -> game over.
+// "pause" and "over" are the same kind of list, so every input works the same way.
 const canvas = document.getElementById('screen');
 const ctx = canvas.getContext('2d');
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+const frameEl = document.getElementById('embed');
 
-const state = { screen: 'menu', choice: 0, board: 0, game: null, meta: null, initials: [], slot: 0, lock: 0 };
+const state = { screen: 'menu', choice: 0, item: 0, board: 0, game: null, meta: null, saved: '', lock: 0, back: 'menu' };
+
+const LISTS = ['pause', 'over', 'settings'];
+const guideEl = document.getElementById('guide');
+const guideBody = document.getElementById('guide-body');
+const playing = () => state.screen === 'game' || state.screen === 'embed';
 
 Input.onStatus = (msg) => { document.getElementById('status').textContent = msg; };
-document.getElementById('connect').addEventListener('click', (e) => {
-  e.target.blur();
-  canvas.focus();
-  Input.connectESP();
-});
-canvas.addEventListener('pointerdown', (e) => {
-  const box = canvas.getBoundingClientRect();
-  canvas.focus();
-  Input.pointerDown((e.clientX - box.left) * W / box.width, (e.clientY - box.top) * H / box.height);
-});
 
 function go(screen) {
   state.screen = screen;
-  state.lock = 0.5;                       // ignore mashing for a moment
-  Input.setMode(screen === 'game' ? 'game' : 'menu');
+  guideEl.hidden = screen !== 'guide';
+  state.item = 0;
+  state.lock = 0.35;                     // ignore mashing for a moment
+  Input.setMode(screen === 'game' || screen === 'embed' ? 'game' : 'menu');
   if (screen !== 'game') Input.send('RESET');
 }
 
-function start(meta) {
-  if (meta.href) {
-    if (Input.device === 'esp32') Input.onStatus(`${meta.name} needs a controller or keyboard.`);
-    else location.href = meta.href;
-    return;
+function checkIn(then) {
+  Pilot.open(then);
+  go('pilot');
+}
+
+// ------------------------------------------------------------ embedded page games
+const tellFrame = (msg) => frameEl.contentWindow?.postMessage(msg, '*');
+
+function openEmbedded(meta) {
+  const esp = Input.device === 'esp32' ? '&esp=1' : '';
+  frameEl.src = `${meta.href}index.html?embed=1${esp}`;
+  frameEl.style.visibility = 'visible';
+  frameEl.hidden = false;
+  frameEl.focus();
+  go('embed');
+}
+function closeEmbedded() {
+  frameEl.hidden = true;
+  frameEl.removeAttribute('src');
+  canvas.focus();
+}
+
+Input.onButton = (down) => { if (state.screen === 'embed') tellFrame({ type: 'esp', down }); };
+
+addEventListener('message', (e) => {
+  if (frameEl.hidden || e.source !== frameEl.contentWindow) return;
+  if (e.data?.type === 'nova-menu' && state.screen === 'embed') pause();
+  else if (e.data?.type === 'nova-over') {
+    const { score, wave, kills } = e.data;
+    closeEmbedded();
+    state.game = { score, extra: { wave, kills }, result: `Nova score ${score}, wave ${wave}` };
+    finishGame();
   }
+});
+
+// ------------------------------------------------------------ game flow
+function start(meta) {
   state.meta = meta;
+  if (!Pilot.current) return checkIn(() => start(meta));
+  if (meta.href) return openEmbedded(meta);
   state.game = meta.create();
   go('game');
 }
 
+function pause() {
+  state.back = state.screen;
+  if (state.back === 'embed') {
+    tellFrame({ type: 'pause' });
+    frameEl.style.visibility = 'hidden';
+    canvas.focus();
+  }
+  go('pause');
+}
+
+function resume() {
+  if (state.back === 'embed') {
+    frameEl.style.visibility = 'visible';
+    frameEl.focus();
+    tellFrame({ type: 'resume' });
+    go('embed');
+  } else {
+    state.game.resume?.();
+    go('game');
+  }
+}
+
+function toMenu() {
+  if (!frameEl.hidden) closeEmbedded();
+  go('menu');
+}
+
+function finishGame() {
+  const { game, meta } = state;
+  const pilot = Pilot.current;
+  state.saved = '';
+  if (game.score !== null) {
+    const earned = Scores.points(meta.id, game.score);
+    Scores.add(meta.id, { name: pilot.name, id: pilot.id, score: game.score, ...game.extra });
+    game.result = `${earned} / 1000 points  (${game.raw || game.result})`;
+    state.saved = `Your total: ${Scores.player(pilot.id).total} / 3000`;
+  }
+  Sound.select();
+  go('over');
+}
+
+function toggleSound() {
+  Sound.toggle();
+  tellFrame({ type: 'sound', on: Sound.on });
+}
+
+const showBoard = () => go('board');
+
+function openGuide() {
+  go('guide');
+  guideBody.scrollTop = 0;
+  guideBody.focus();
+}
+function closeGuide() {
+  go('settings');
+  canvas.focus();
+}
+function updateGuide(presses) {
+  for (const p of presses) {
+    const esp = p.device === 'esp32';
+    if (p.action === 'b' || p.action === 'menu' || (p.action === 'a' && p.device !== 'pointer')) return closeGuide();
+    if (p.action === 'up') guideBody.scrollBy(0, -90);
+    else if (p.action === 'down') {
+      // one button: tap pages down, and wraps to the top at the end
+      const end = guideBody.scrollTop + guideBody.clientHeight >= guideBody.scrollHeight - 2;
+      if (esp && end) guideBody.scrollTop = 0;
+      else guideBody.scrollBy(0, esp ? guideBody.clientHeight * 0.8 : 90);
+    }
+  }
+}
+
+function listRows() {
+  if (state.screen === 'settings') {
+    return [
+      { label: 'ESP32 setup', run: openGuide },
+      { label: 'Back', run: toMenu },
+    ];
+  }
+  if (state.screen === 'pause') {
+    return [
+      { label: 'Resume', run: resume },
+      { label: 'Restart', run: () => { if (!frameEl.hidden) closeEmbedded(); start(state.meta); } },
+      { label: 'Exit to main menu', run: toMenu },
+    ];
+  }
+  return [
+    { label: 'Play again', run: () => start(state.meta) },
+    { label: 'High scores', run: showBoard },
+    { label: 'Switch user', run: () => checkIn(() => start(state.meta)) },
+    { label: 'Exit to main menu', run: toMenu },
+  ];
+}
+
+const listBox = (i) => ({ x: 280, y: 210 + i * 62, w: 400, h: 50 });
+const inside = (p, b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
+
+function updateList(presses) {
+  for (const p of presses) {
+    const rows = listRows(), n = rows.length;
+    if (p.device === 'pointer') {
+      const i = rows.findIndex((_, k) => inside(p, listBox(k)));
+      if (i >= 0) { state.item = i; return rows[i].run(); }
+    } else if (p.action === 'up') state.item = (state.item + n - 1) % n;
+    else if (p.action === 'down') state.item = (state.item + 1) % n;
+    else if (p.action === 'a') return rows[state.item].run();
+    else if (p.action === 'b' || p.action === 'menu' || p.char === 'P') return state.screen === 'pause' ? resume() : toMenu();
+  }
+}
+
 function updateMenu(presses) {
-  const count = MENU.length;
+  const count = MENU.length, scores = GAMES.length, user = scores + 1, settings = scores + 2, sound = scores + 3;
   for (const p of presses) {
     let pick = -1;
     if (p.device === 'pointer') {
-      pick = MENU.findIndex((b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
+      pick = MENU.findIndex((b) => inside(p, b));
       if (pick >= 0) state.choice = pick;
     } else if (p.action === 'left') state.choice = (state.choice + count - 1) % count;
     else if (p.action === 'right') state.choice = (state.choice + 1) % count;
-    else if (p.action === 'up') state.choice = state.choice === GAMES.length ? 1 : state.choice;
+    else if (p.action === 'up') state.choice = state.choice >= scores ? 1 : state.choice;
     else if (p.action === 'down') {
       // the ESP32 only has "tap = next", so it steps through everything
       if (p.device === 'esp32') state.choice = (state.choice + 1) % count;
-      else state.choice = GAMES.length;
+      else if (state.choice < scores) state.choice = state.choice === scores - 1 ? user : scores;
     } else if (p.action === 'a') pick = state.choice;
-    if (pick >= 0) {
-      if (pick < GAMES.length) start(GAMES[pick]);
-      else { state.meta = null; state.board = 0; go('board'); }
+    if (p.action === 'left' || p.action === 'right' || p.action === 'up' || p.action === 'down') Sound.move();
+    if (pick === sound) toggleSound();
+    else if (pick >= 0) {
+      Sound.select();
+      if (pick < scores) start(GAMES[pick]);
+      else if (pick === scores) showBoard();
+      else if (pick === settings) go('settings');
+      else checkIn(toMenu);
       return;
     }
   }
 }
 
-function finishGame() {
-  const { game, meta } = state;
-  if (game.score !== null && (meta.lowWins || game.score > 0) && Scores.qualifies(meta.id, game.score, meta.lowWins)) {
-    state.initials = [0, 0, 0];
-    state.slot = 0;
-    go('name');
-  } else go('over');
-}
-
-function saveName() {
-  const { game, meta } = state;
-  const name = state.initials.map((i) => LETTERS[i]).join('');
-  Scores.add(meta.id, { name, score: game.score, device: Input.device }, meta.lowWins);
-  state.board = GAMES.indexOf(meta);
-  go('board');
-}
-
-// Arrows / D-pad pick letters; typing works too; on the ESP32 tap = next letter, hold = confirm
-function updateName(presses) {
-  const turn = (n) => { state.initials[state.slot] = (state.initials[state.slot] + n + LETTERS.length) % LETTERS.length; };
-  const next = () => { if (state.slot < 2) state.slot++; else saveName(); };
-  for (const p of presses) {
-    if (state.screen !== 'name') return;
-    if (p.device === 'pointer') {
-      if (p.y < 250) turn(-1);
-      else if (p.y > 350) turn(1);
-      else next();
-    } else if (p.char) { state.initials[state.slot] = LETTERS.indexOf(p.char); next(); }
-    else if (p.action === 'up') turn(-1);
-    else if (p.action === 'down') turn(1);
-    else if (p.action === 'left' || p.key === 'Backspace') state.slot = Math.max(0, state.slot - 1);
-    else if (p.action === 'right') state.slot = Math.min(2, state.slot + 1);
-    else if (p.action === 'a') next();
-    else if (p.action === 'b') go('menu');
-  }
-}
-
 function updateBoard(presses) {
-  for (const p of presses) {
-    if (p.action === 'b') return go('menu');
-    const n = GAMES.length;
-    if (p.device === 'esp32') {
-      // one button: tap = next board, hold = back to the menu
-      if (p.action === 'a') return go('menu');
-      state.board = (state.board + 1) % n;
-    } else if (p.action === 'left') state.board = (state.board + n - 1) % n;
-    else if (p.action === 'right' || p.action === 'down') state.board = (state.board + 1) % n;
-    else if (p.action === 'a') return state.meta ? start(GAMES[state.board]) : go('menu');
-  }
+  if (presses.some((p) => p.action === 'a' || p.action === 'b' || p.action === 'menu' || p.device === 'esp32')) toMenu();
 }
 
-function drawName() {
-  text(ctx, 'New high score!', W / 2, 90, 48, COLORS.accent);
-  text(ctx, state.game.result, W / 2, 150, 24);
-  state.initials.forEach((letter, i) => {
-    const x = W / 2 + (i - 1) * 110, on = i === state.slot;
-    text(ctx, LETTERS[letter], x, 300, 80, on ? COLORS.accent : COLORS.text);
-    ctx.fillStyle = on ? COLORS.accent : '#2c3050';
-    ctx.fillRect(x - 36, 350, 72, 5);
+// ------------------------------------------------------------ drawing
+function drawList() {
+  const titles = { pause: 'PAUSED', over: 'GAME OVER', settings: 'SETTINGS' };
+  text(ctx, titles[state.screen], W / 2, 90, 48, COLORS.accent);
+  const who = Pilot.current ? `Pilot: ${Pilot.current.name}  (${Pilot.current.id})` : 'No pilot checked in';
+  text(ctx, state.screen === 'over' ? state.game.result : who, W / 2, 146, 22);
+  if (state.screen === 'over') text(ctx, state.saved, W / 2, 178, 18, COLORS.good);
+  listRows().forEach((row, i) => {
+    const b = listBox(i), on = i === state.item;
+    ctx.fillStyle = on ? COLORS.accent : COLORS.panel;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.strokeStyle = on ? COLORS.accent : COLORS.line;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(b.x, b.y, b.w, b.h);
+    text(ctx, row.label, W / 2, b.y + b.h / 2 + 1, 22, on ? COLORS.bg : COLORS.text);
   });
-  text(ctx, 'Type your initials, or use up / down and confirm', W / 2, 430, 20, COLORS.dim);
-  text(ctx, 'ESP32: tap for next letter, hold to confirm', W / 2, 462, 20, COLORS.dim);
+  text(ctx, 'Arrows / D-pad and Enter / Cross, or click.  ESP32: tap = next, hold = select', W / 2, H - 22, 16, COLORS.dim);
 }
 
-function drawOver() {
-  text(ctx, 'Game over', W / 2, 180, 56, COLORS.accent);
-  text(ctx, state.game.result, W / 2, 260, 28);
-  text(ctx, 'Select to play again, Back for the menu', W / 2, 360, 22, COLORS.dim);
-  text(ctx, 'ESP32: hold to play again, tap for the menu', W / 2, 394, 22, COLORS.dim);
-}
-
+// one table: each player's best in every game, and the total
 function drawBoard() {
-  const meta = GAMES[state.board];
-  text(ctx, `${meta.name} top 10`, W / 2, 50, 40, COLORS.accent);
-  const rows = Scores.list(meta.id);
-  if (!rows.length) text(ctx, `No scores yet. Play ${meta.name} to set the first one.`, W / 2, H / 2, 24, COLORS.dim);
+  text(ctx, 'HIGH SCORES', W / 2, 50, 40, COLORS.accent);
+  const columns = [['Quickdraw', 520], ['Capy Hop', 640], ['Nova', 750], ['Total', 870]];
+  text(ctx, 'Player', 110, 100, 16, COLORS.dim, 'left');
+  text(ctx, 'ID', 300, 100, 16, COLORS.dim, 'left');
+  columns.forEach(([label, x]) => text(ctx, label, x, 100, 16, COLORS.cool, 'right'));
+  const rows = Scores.table().slice(0, 10);
+  if (!rows.length) text(ctx, 'No scores yet. Play a game to set the first one.', W / 2, H / 2, 22, COLORS.dim);
   rows.forEach((row, i) => {
-    const y = 112 + i * 34;
-    text(ctx, `${i + 1}.`, 290, y, 22, COLORS.dim, 'right');
-    text(ctx, row.name, 310, y, 22, COLORS.text, 'left');
-    text(ctx, `${row.score}${meta.unit}`, 640, y, 22, COLORS.text, 'right');
-    text(ctx, row.device, 670, y, 18, COLORS.dim, 'left');
+    const y = 134 + i * 34;
+    text(ctx, `${i + 1}.`, 92, y, 20, COLORS.dim, 'right');
+    text(ctx, row.name, 110, y, 20, COLORS.text, 'left');
+    text(ctx, row.id, 300, y, 18, COLORS.dim, 'left');
+    GAMES.forEach((game, g) => text(ctx, String(row.best[game.id] ?? '-'), columns[g][1], y, 20, COLORS.text, 'right'));
+    text(ctx, String(row.total), columns[3][1], y, 22, COLORS.accent, 'right');
   });
-  text(ctx, 'Left / right: other games. Select: ' + (state.meta ? 'play' : 'menu') + '. Back: menu.', W / 2, H - 48, 18, COLORS.dim);
-  text(ctx, 'ESP32: tap for next game, hold for the menu', W / 2, H - 22, 18, COLORS.dim);
+  text(ctx, 'Each game is worth up to 1000.  Select, Back or the ESP32 button: main menu', W / 2, H - 22, 16, COLORS.dim);
 }
 
 function frame(dt) {
   let presses = Input.poll();
   state.lock -= dt;
 
-  if (state.screen === 'game') {
-    if (presses.some((p) => p.action === 'b')) go('menu');
-    else {
+  // sound: the corner icon or M, on any screen except while playing or typing a name
+  if (!playing() && state.screen !== 'pilot') {
+    const icon = MENU[MENU.length - 1];
+    const muting = (p) => p.char === 'M' || (p.device === 'pointer' && state.screen !== 'menu' && inside(p, icon));
+    if (presses.some(muting)) toggleSound();
+    presses = presses.filter((p) => !muting(p));
+  }
+
+  if (playing()) {
+    // embedded pages keep Circle for themselves, so only "menu" pauses them
+    const asks = (p) => p.action === 'menu' || (state.screen === 'game' && (p.action === 'b' || p.char === 'P'));
+    if (presses.some(asks)) pause();
+    // a long ESP32 hold freezes the game, so there is time to reach the menu
+    else if (state.screen === 'game' && Input.holdProgress() < 0.25) {
       state.game.update(dt, presses);
       if (state.game.over) finishGame();
     }
   } else if (state.lock <= 0) {
     if (state.screen === 'menu') updateMenu(presses);
-    else if (state.screen === 'name') updateName(presses);
+    else if (state.screen === 'pilot') Pilot.update(presses);
     else if (state.screen === 'board') updateBoard(presses);
-    else for (const p of presses) {
-      // over screen
-      if (p.action === 'a') { start(state.meta); break; }
-      if (p.action === 'b' || (p.device === 'esp32' && p.action === 'down')) { go('menu'); break; }
-    }
+    else if (state.screen === 'guide') updateGuide(presses);
+    else if (LISTS.includes(state.screen)) updateList(presses);
   }
 
-  ctx.fillStyle = COLORS.bg;
-  ctx.fillRect(0, 0, W, H);
-  if (state.screen === 'game') state.game.draw(ctx);
-  else if (state.screen === 'menu') drawMenu(ctx, state.choice);
-  else if (state.screen === 'name') drawName();
-  else if (state.screen === 'over') drawOver();
-  else drawBoard();
+  drawSpace(ctx);
+  if (state.screen === 'game') {
+    state.game.draw(ctx);
+    if (Input.holdProgress() > 0.4) text(ctx, 'Keep holding for the menu...', W / 2, H - 30, 18, COLORS.accent);
+  } else if (state.screen === 'menu') drawMenu(ctx, state.choice);
+  else if (state.screen === 'pilot') Pilot.draw(ctx);
+  else if (state.screen === 'board') drawBoard();
+  else if (LISTS.includes(state.screen)) drawList();
+  if (!playing()) drawSoundIcon(ctx, state.screen === 'menu' && state.choice === MENU.length - 1);
 }
+
+// ------------------------------------------------------------ page controls
+document.getElementById('guide-close').addEventListener('click', closeGuide);
+document.getElementById('connect').addEventListener('click', (e) => {
+  e.target.blur();
+  canvas.focus();
+  Input.connectESP();
+});
+document.getElementById('menubtn').addEventListener('click', (e) => {
+  e.target.blur();
+  canvas.focus();
+  if (playing()) pause();
+  else if (state.screen === 'pause') resume();
+  else if (state.screen !== 'menu') toMenu();
+});
+canvas.addEventListener('pointerdown', (e) => {
+  const box = canvas.getBoundingClientRect();
+  canvas.focus();
+  Input.pointerDown((e.clientX - box.left) * W / box.width, (e.clientY - box.top) * H / box.height);
+});
+addEventListener('visibilitychange', () => { if (document.hidden && playing()) pause(); });
 
 let last = performance.now();
 function loop(now) {
@@ -182,4 +314,5 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 canvas.focus();
+if (!Pilot.current) checkIn(toMenu);
 requestAnimationFrame(loop);

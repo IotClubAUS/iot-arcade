@@ -4,11 +4,12 @@ const Input = (() => {
   const KEYS = {
     ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
     ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-    Space: 'a', Enter: 'a', Escape: 'b', Backspace: 'b',
+    Space: 'a', Enter: 'a', Escape: 'b', Backspace: 'b', Tab: '',
   };
-  // Standard gamepad layout: 0 Cross, 1 Circle, 9 Options, 12-15 D-pad
-  const PAD = { 0: 'a', 1: 'b', 9: 'b', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+  // Standard gamepad layout: 0 Cross, 1 Circle, 8 Share, 9 Options, 12-15 D-pad
+  const PAD = { 0: 'a', 1: 'b', 8: 'menu', 9: 'menu', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
   const HOLD_MS = 600;
+  const MENU_HOLD_MS = 3000;   // ESP32: keep holding during a game to open the menu
   const UUID = {
     service: '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
     rx: '6e400002-b5a3-f393-e0a9-e50e24dcca9e',
@@ -21,6 +22,7 @@ const Input = (() => {
   let pointer = false;
   let espDownAt = 0;       // when the ESP32 button went down, 0 if up
   let espUsed = false;     // this press has already done something
+  let espMenu = false;     // this press has already opened the menu
   let rx = null;
   let writing = Promise.resolve();
 
@@ -29,6 +31,7 @@ const Input = (() => {
     device: 'keyboard',    // last device used
     esp: false,            // ESP32 connected
     onStatus: () => {},
+    onButton: () => {},    // raw ESP32 press (true) and release (false)
   };
 
   function push(action, device, extra = {}) {
@@ -41,7 +44,9 @@ const Input = (() => {
     if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return;
     const action = KEYS[e.code];
     const char = /^[a-z0-9]$/i.test(e.key) ? e.key.toUpperCase() : '';
-    if (!action && !char) return;
+    const tab = e.code === 'Tab' && api.mode === 'menu' && e.target.tagName === 'CANVAS';
+    if (!action && !char && !tab) return;
+    if (tab) e.preventDefault();
     if (action) e.preventDefault();
     if (e.repeat) return;
     if (action) keys.add(e.code);
@@ -72,8 +77,10 @@ const Input = (() => {
 
   // Lines sent by the ESP32 sketch
   function onLine(line) {
+    if (line === 'BTN DOWN' || line === 'BTN UP') api.onButton(line === 'BTN DOWN');
     if (line === 'BTN DOWN') {
       espDownAt = performance.now();
+      espMenu = false;
       espUsed = api.mode === 'game';
       if (espUsed) push('a', 'esp32');
       api.device = 'esp32';
@@ -141,10 +148,19 @@ const Input = (() => {
       espUsed = true;
       push('a', 'esp32');
     }
+    if (api.holdProgress() >= 1 && !espMenu) {
+      espMenu = true;
+      espUsed = true;
+      push('menu', 'esp32');
+    }
     const out = queue;
     queue = [];
     return out;
   };
+
+  // 0..1 while the ESP32 button is held during a game
+  api.holdProgress = () =>
+    (api.mode === 'game' && espDownAt && !espMenu ? Math.min(1, (performance.now() - espDownAt) / MENU_HOLD_MS) : 0);
 
   api.held = (action) =>
     padHeld.has(action) || [...keys].some((k) => KEYS[k] === action) ||

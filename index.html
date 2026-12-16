@@ -5,21 +5,100 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>IoT Arcade</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M9 0 3 9h4l-1 7 7-10H9z' fill='%23ffb84d'/></svg>">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@600;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main>
-    <canvas id="screen" width="960" height="540" tabindex="0"
+    <div id="stage">
+      <canvas id="screen" width="960" height="540" tabindex="0"
             aria-label="IoT Arcade game screen. Use arrow keys and Enter.">Your browser does not support canvas.</canvas>
+      <iframe id="embed" title="Nova Squadron" allow="autoplay; gamepad" hidden></iframe>
+      <section id="guide" aria-labelledby="guide-title" hidden>
+        <header>
+          <h1 id="guide-title">ESP32 setup</h1>
+          <button type="button" id="guide-close">Close</button>
+        </header>
+        <div id="guide-body" tabindex="0">
+          <p class="hint">Scroll with the mouse, arrows or D-pad. On the ESP32, tap to scroll and hold to close.</p>
+
+          <h2>What you need</h2>
+          <ul>
+            <li>An <b>ESP32</b> board (classic devkit or C3 SuperMini)</li>
+            <li>A <b>USB data cable</b> (some cables only charge)</li>
+            <li>A laptop with <b>Bluetooth</b> and <b>Chrome or Edge</b></li>
+          </ul>
+          <p>The board's own <b>BOOT</b> button is enough. There is nothing to wire.</p>
+
+          <h2>1. Put the code on the board</h2>
+          <ol>
+            <li>Install the <b>Arduino IDE</b>.</li>
+            <li>File &gt; Preferences &gt; Additional boards manager URLs, paste:<code>https://espressif.github.io/arduino-esp32/package_esp32_index.json</code></li>
+            <li>Boards Manager: install <b>esp32 by Espressif Systems</b>.</li>
+            <li>Open <code>quickdraw/firmware/quickdraw/quickdraw.ino</code>.</li>
+            <li>Choose the board: <b>ESP32 Dev Module</b>, or <b>ESP32C3 Dev Module</b> with <b>USB CDC On Boot</b> enabled.</li>
+            <li>Choose the port and click <b>Upload</b>. If it stays on "Connecting", hold BOOT.</li>
+          </ol>
+
+          <h2>2. Connect to the arcade</h2>
+          <ol>
+            <li>Turn Bluetooth on. Do <b>not</b> pair the board in Windows settings.</li>
+            <li>Click <b>Connect ESP32</b> under the game screen.</li>
+            <li>Pick <b>esp32game</b>, then <b>Pair</b>.</li>
+          </ol>
+
+          <h2>Pins in the code</h2>
+          <table>
+            <tr><th>Setup</th><th>LED_PIN</th><th>LED_ACTIVE_LOW</th><th>BTN_PIN</th></tr>
+            <tr><td>Classic ESP32 (default)</td><td>2</td><td>false</td><td>0</td></tr>
+            <tr><td>C3 SuperMini</td><td>8</td><td>true</td><td>9</td></tr>
+            <tr><td>Your own button and LED</td><td>5</td><td>false</td><td>4</td></tr>
+          </table>
+
+          <h2>Your own button (optional)</h2>
+          <pre>GPIO 4  ----  button  ----  GND</pre>
+          <p>No resistor needed. Use two legs on opposite corners, and set <code>BTN_PIN = 4</code>.</p>
+
+          <h2>Your own LED (optional)</h2>
+          <pre>GPIO 5  ----  220 ohm  ----  LED long leg
+LED short leg  ----  GND</pre>
+
+          <h2>Battery power (optional)</h2>
+          <p class="warn">Never connect a LiPo to the 3V3 pin. A full cell is 4.2 V and can damage the board.</p>
+          <p>Use a <b>TP4056 charger with protection</b>.</p>
+          <p>Classic ESP32 (needs a 5 V boost converter):</p>
+          <pre>LiPo -> TP4056 -> switch -> boost (5 V) -> 5V and GND</pre>
+          <p>C3 SuperMini:</p>
+          <pre>LiPo -> TP4056 -> switch -> 5V and GND</pre>
+          <ul>
+            <li>Set the boost to 5 V with a multimeter before connecting the board.</li>
+            <li>Switch the battery off before plugging in USB, and while charging.</li>
+            <li>Check + and - before connecting.</li>
+            <li>A TP4056 usually charges at 1 A, too fast for cells under 1000 mAh.</li>
+          </ul>
+
+          <h2>If something goes wrong</h2>
+          <table>
+            <tr><th>Problem</th><th>Try</th></tr>
+            <tr><td>No port shows up</td><td>Use a data cable. You may need the CP210x or CH340 driver.</td></tr>
+            <tr><td>esp32game is not listed</td><td>Disconnect other laptops or phones. Only one can connect.</td></tr>
+            <tr><td>Presses do nothing</td><td>Check BTN_PIN matches your wiring.</td></tr>
+            <tr><td>LED is on when it should be off</td><td>Flip LED_ACTIVE_LOW.</td></tr>
+          </table>
+        </div>
+      </section>
+    </div>
     <div id="bar">
+      <button id="menubtn" type="button">&#9776; Menu</button>
       <button id="connect" type="button">Connect ESP32</button>
       <span id="status" role="status">Keyboard ready. Press a button on a controller to use it.</span>
     </div>
   </main>
   <script src="js/input.js"></script>
   <script src="js/scores.js"></script>
+  <script src="js/sound.js"></script>
   <script src="js/games.js"></script>
+  <script src="js/pilot.js"></script>
   <script src="js/menu.js"></script>
   <script src="js/main.js"></script>
 </body>

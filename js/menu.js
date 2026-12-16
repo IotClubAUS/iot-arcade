@@ -1,10 +1,6 @@
-// The arcade-style main menu: neon marquee, retro grid and one cabinet per game.
-const PIXEL_FONT = '"Press Start 2P", monospace';
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-document.fonts?.load(`16px ${PIXEL_FONT}`).catch(() => {});
-
-function pixelText(ctx, str, x, y, size, color, glow = 0) {
-  ctx.font = `${size}px ${PIXEL_FONT}`;
+// The arcade-style main menu: one cabinet per game, in Nova Squadron's colours.
+function neonText(ctx, str, x, y, size, color, glow = 0, weight = 700, font = TITLE_FONT) {
+  ctx.font = `${weight} ${size}px ${font}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.shadowColor = color;
@@ -15,7 +11,7 @@ function pixelText(ctx, str, x, y, size, color, glow = 0) {
 }
 
 // Pixel art: each letter is one coloured square, "." is empty
-const PALETTE = { y: '#ffd23f', o: '#ff8c32', w: '#ffffff', c: '#4fe3ff', b: '#3a6df0', p: '#a77bff', g: '#8b93ad', r: '#ff4d6d', n: '#a9745b', d: '#6b4636' };
+const PALETTE = { y: '#ffd23f', o: '#ff8c32', w: '#ffffff', c: '#4fe3ff', b: '#3a6df0', p: '#a77bff', g: '#8b93ad', r: '#ff4d6d', n: '#b9845a', d: '#7a5134', k: '#20140c' };
 
 const SPRITES = {
   quickdraw: [
@@ -33,32 +29,18 @@ const SPRITES = {
     '..o.........',
   ],
   lantern: [
-    '.....cc.....',
-    '....cwwc....',
-    '....cwwwc...',
-    '.....cwwc...',
-    '..yyy.cpppp.',
-    '.yyyyyppwwpp',
-    'yywyyyppwppp',
-    'yyyyyypppppp',
-    'yyyyyyoppp..',
-    '.yyyyoo.....',
-    '..oooo......',
-    '............',
-  ],
-  starfall: [
-    '.......nnnn.',
-    '......nndnnn',
-    '......nnnndn',
-    '.......dnnn.',
-    '....c.......',
-    '....c.......',
-    '.....w......',
-    '....www.....',
-    '....cwc.....',
-    '...ccccc....',
-    '..cc.c.cc...',
-    '..r..o..r...',
+    '..ccccowwww.',
+    '......g.....',
+    '.oo.d.g.....',
+    '.oo.dnnnnnn.',
+    '....nnnnknnn',
+    '...nnnnnnnnk',
+    '.nnnnnnnnnnn',
+    'nnnnnnnnnnn.',
+    'nnnnnnnnnn..',
+    'nnnnnnnnn...',
+    '.dd....dd...',
+    '.dd....dd...',
   ],
   nova: [
     '.....ww.....',
@@ -81,31 +63,26 @@ function sprite(ctx, rows, cx, cy, px) {
   rows.forEach((row, r) => [...row].forEach((ch, c) => {
     if (ch === '.') return;
     ctx.fillStyle = PALETTE[ch];
-    ctx.fillRect(left + c * px, top + r * px, px, px);
+    ctx.fillRect(left + c * px, top + r * px, px + 0.5, px + 0.5);   // overlap hides seams
   }));
 }
 
-const NEON = { quickdraw: '#ffd23f', lantern: '#7ee08a', starfall: '#4fe3ff', nova: '#ff4d9d' };
-const GENRE = { quickdraw: 'REACTION', lantern: 'FLYING', starfall: 'BLASTER', nova: 'BOSS FIGHTS' };
+const NEON = { quickdraw: COLORS.accent, lantern: COLORS.good, nova: COLORS.cool };
+const GENRE = { quickdraw: 'REACTION', lantern: 'FLYING', nova: 'SPACE COMBAT' };
 
-// Cabinets in a row, with the high score button underneath
+// Cabinets in a row, with two buttons underneath
 const MENU = [
-  ...GAMES.map((g, i) => ({ x: 29 + i * 229, y: 138, w: 215, h: 298 })),
-  { x: 330, y: 450, w: 300, h: 46 },
+  ...GAMES.map((g, i) => ({ x: 60 + i * 290, y: 138, w: 260, h: 298 })),
+  { x: 200, y: 450, w: 270, h: 46 },   // high scores
+  { x: 490, y: 450, w: 270, h: 46 },   // switch user
+  { x: 14, y: 480, w: 48, h: 48 },     // settings (gear)
+  { x: 898, y: 480, w: 48, h: 48 },    // sound
 ];
 
-function drawBackdrop(ctx, t) {
-  const sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, '#0a0620');
-  sky.addColorStop(0.65, '#2a0d45');
-  sky.addColorStop(1, '#0a0620');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, H);
-  for (let i = 0; i < 50; i++) circle(ctx, (i * 197) % W, (i * 83) % 300, i % 7 ? 1 : 2, '#ffffff66');
-
-  // floor grid running towards the player
-  const horizon = 340;
-  ctx.strokeStyle = '#ff4d9d55';
+// floor grid running towards the player
+function drawFloor(ctx, t) {
+  const horizon = 360;
+  ctx.strokeStyle = '#4fe3ff30';
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let i = -12; i <= 12; i++) {
@@ -113,7 +90,7 @@ function drawBackdrop(ctx, t) {
     ctx.lineTo(W / 2 + i * 170, H);
   }
   for (let i = 0; i < 9; i++) {
-    const k = ((i + (t * 0.6) % 1) / 9) ** 2;
+    const k = ((i + ((t * 0.6) % 1)) / 9) ** 2;
     const y = horizon + k * (H - horizon);
     ctx.moveTo(0, y);
     ctx.lineTo(W, y);
@@ -127,19 +104,19 @@ function drawCabinet(ctx, game, box, on, t) {
   // body
   ctx.shadowColor = neon;
   ctx.shadowBlur = on ? 28 : 0;
-  ctx.fillStyle = '#171233';
+  ctx.fillStyle = COLORS.panel;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, [22, 22, 6, 6]);
   ctx.fill();
   ctx.shadowBlur = 0;
-  ctx.strokeStyle = on ? neon : '#3d3566';
+  ctx.strokeStyle = on ? neon : COLORS.line;
   ctx.lineWidth = on ? 4 : 2;
   ctx.stroke();
 
   // lit marquee with the game name
-  ctx.fillStyle = on ? neon : '#2a2352';
+  ctx.fillStyle = on ? neon : '#131d36';
   ctx.fillRect(x + 10, y + 12, w - 20, 34);
-  pixelText(ctx, game.name.toUpperCase(), cx, y + 30, 13, on ? '#120a26' : neon);
+  neonText(ctx, game.name.toUpperCase(), cx, y + 30, 17, on ? COLORS.bg : neon);
 
   // screen with scanlines
   ctx.fillStyle = '#050410';
@@ -147,51 +124,109 @@ function drawCabinet(ctx, game, box, on, t) {
   ctx.roundRect(x + 16, y + 56, w - 32, 146, 10);
   ctx.fill();
   sprite(ctx, SPRITES[game.id], cx, y + 121 + (on && !calm ? Math.round(Math.sin(t * 4) * 4) : 0), 8);
-  pixelText(ctx, GENRE[game.id], cx, y + 188, 9, neon);
+  neonText(ctx, GENRE[game.id], cx, y + 188, 11, neon);
   ctx.fillStyle = '#00000055';
   for (let line = y + 58; line < y + 200; line += 4) ctx.fillRect(x + 16, line, w - 32, 1);
 
   // control panel: joystick and two buttons
-  ctx.fillStyle = '#241d4a';
+  ctx.fillStyle = '#131d36';
   ctx.fillRect(x + 6, y + 212, w - 12, 46);
   const tilt = on && !calm ? Math.sin(t * 3) * 7 : 0;
   ctx.strokeStyle = '#8b93ad';
   ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.moveTo(x + 56, y + 244);
-  ctx.lineTo(x + 56 + tilt, y + 226);
+  ctx.moveTo(x + 70, y + 244);
+  ctx.lineTo(x + 70 + tilt, y + 226);
   ctx.stroke();
-  circle(ctx, x + 56 + tilt, y + 224, 9, '#ff4d6d');
-  circle(ctx, x + w - 78, y + 236, 9, '#4fe3ff');
-  circle(ctx, x + w - 48, y + 230, 9, '#ffd23f');
+  circle(ctx, x + 70 + tilt, y + 224, 9, '#ff4d6d');
+  circle(ctx, x + w - 92, y + 236, 9, '#4fe3ff');
+  circle(ctx, x + w - 62, y + 230, 9, '#ffd23f');
 
   // best score
-  const best = Scores.list(game.id)[0];
-  pixelText(ctx, best ? `HI ${best.name.slice(0, 8)} ${best.score}` : 'HI ------', cx, y + 278, 9, on ? '#ffffff' : '#8b93ad');
+  const best = Scores.top(game.id);
+  neonText(ctx, best ? `HI  ${best.name.slice(0, 10)}  ${best.best[game.id]}` : 'HI  ------', cx, y + 278, 16, on ? COLORS.text : COLORS.dim, 0, 700, BODY_FONT);
+}
+
+// speaker icon in the bottom-right corner; crossed out when muted
+function drawSoundIcon(ctx, on) {
+  const b = MENU[MENU.length - 1], x = b.x, y = b.y;
+  ctx.fillStyle = on ? COLORS.accent : COLORS.panel;
+  ctx.beginPath();
+  ctx.roundRect(x, y, b.w, b.h, 10);
+  ctx.fill();
+  ctx.strokeStyle = COLORS.accent;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  const ink = on ? COLORS.bg : COLORS.accent;
+  ctx.fillStyle = ink;
+  ctx.beginPath();
+  [[10, 19], [17, 19], [26, 11], [26, 37], [17, 29], [10, 29]].forEach(([px, py]) => ctx.lineTo(x + px, y + py));
+  ctx.fill();
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  if (Sound.on) {
+    ctx.arc(x + 27, y + 24, 6, -0.9, 0.9);
+    ctx.moveTo(x + 33, y + 13);
+    ctx.arc(x + 27, y + 24, 12, -0.9, 0.9);
+  } else {
+    ctx.moveTo(x + 31, y + 18);
+    ctx.lineTo(x + 41, y + 30);
+    ctx.moveTo(x + 41, y + 18);
+    ctx.lineTo(x + 31, y + 30);
+  }
+  ctx.stroke();
+}
+
+// gear icon in the bottom-left corner
+function drawGearIcon(ctx, b, picked) {
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2, ink = picked ? COLORS.bg : COLORS.accent;
+  ctx.fillStyle = picked ? COLORS.accent : COLORS.panel;
+  ctx.beginPath();
+  ctx.roundRect(b.x, b.y, b.w, b.h, 10);
+  ctx.fill();
+  ctx.strokeStyle = COLORS.accent;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = ink;
+  ctx.beginPath();
+  for (let i = 0; i < 32; i++) {             // eight square teeth
+    const a = (i / 32) * Math.PI * 2, r = i % 4 < 2 ? 16 : 11.5;
+    ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+  }
+  ctx.closePath();
+  ctx.moveTo(cx + 5, cy);
+  ctx.arc(cx, cy, 5, 0, Math.PI * 2, true);  // hole in the middle
+  ctx.fill('evenodd');
 }
 
 function drawMenu(ctx, choice) {
   const t = performance.now() / 1000;
-  drawBackdrop(ctx, calm ? 0 : t);
+  drawFloor(ctx, calm ? 0 : t);
 
-  pixelText(ctx, 'IOT ARCADE', W / 2 + 3, 63, 44, '#4fe3ff');
-  pixelText(ctx, 'IOT ARCADE', W / 2, 60, 44, '#ff4d9d', 24);
-  if (calm || t % 1 < 0.65) pixelText(ctx, 'SELECT YOUR GAME', W / 2, 108, 12, '#ffd23f', 8);
+  neonText(ctx, 'IOT ARCADE', W / 2, 62, 48, COLORS.accent, 22, 900);
+  if (calm || t % 1 < 0.65) neonText(ctx, 'SELECT YOUR GAME', W / 2, 108, 14, COLORS.cool, 10);
 
   GAMES.forEach((game, i) => drawCabinet(ctx, game, MENU[i], i === choice, t));
 
-  const b = MENU[GAMES.length], on = choice === GAMES.length;
-  ctx.shadowColor = '#ffd23f';
-  ctx.shadowBlur = on ? 22 : 0;
-  ctx.fillStyle = on ? '#ffd23f' : '#171233';
-  ctx.beginPath();
-  ctx.roundRect(b.x, b.y, b.w, b.h, 23);
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = '#ffd23f';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  pixelText(ctx, 'HIGH SCORES', W / 2, b.y + 24, 14, on ? '#120a26' : '#ffd23f');
+  if (Pilot.current) neonText(ctx, `PILOT: ${Pilot.current.name.toUpperCase()}`, 130, 30, 16, COLORS.dim, 0, 700, BODY_FONT);
+  ['HIGH SCORES', 'SWITCH USER'].forEach((label, i) => {
+    const b = MENU[GAMES.length + i], on = choice === GAMES.length + i;
+    ctx.shadowColor = COLORS.accent;
+    ctx.shadowBlur = on ? 22 : 0;
+    ctx.fillStyle = on ? COLORS.accent : COLORS.panel;
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 23);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = COLORS.accent;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    neonText(ctx, label, b.x + b.w / 2, b.y + 24, 16, on ? COLORS.bg : COLORS.accent);
+  });
 
-  pixelText(ctx, 'ARROWS/D-PAD: MOVE   ENTER/X: PLAY   ESP32: TAP/HOLD', W / 2, H - 18, 9, '#b9b4d6');
+  const s = MENU[GAMES.length + 2], picked = choice === GAMES.length + 2;
+  drawGearIcon(ctx, s, picked);
+
+  neonText(ctx, 'ARROWS / D-PAD: MOVE     ENTER / X: PLAY     ESP32: TAP = NEXT, HOLD = PLAY', W / 2, H - 18, 15, COLORS.dim, 0, 600, BODY_FONT);
 }
