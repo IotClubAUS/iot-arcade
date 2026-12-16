@@ -242,39 +242,10 @@ function starfall() {
   return game;
 }
 
-// Menu icons, drawn around (x, y) in roughly a 100 x 100 box
-function shape(ctx, color, points) {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  points.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
-  ctx.fill();
-}
-
-const ICONS = {
-  quickdraw(ctx, x, y) {   // lightning bolt
-    shape(ctx, COLORS.accent, [[x + 10, y - 50], [x - 28, y + 8], [x - 4, y + 8], [x - 12, y + 50], [x + 28, y - 10], [x + 4, y - 10]]);
-  },
-  lantern(ctx, x, y) {     // firefly
-    circle(ctx, x - 10, y + 6, 40, '#ffe27a33');
-    circle(ctx, x - 14, y + 6, 22, '#ffe27a');
-    circle(ctx, x + 14, y - 2, 18, '#8a72b8');
-    circle(ctx, x + 20, y - 8, 5, '#fff');
-    circle(ctx, x - 2, y - 28, 16, '#cfe9ffaa');
-  },
-  starfall(ctx, x, y) {    // ship and a falling rock
-    shape(ctx, COLORS.cool, [[x - 10, y - 20], [x + 20, y + 44], [x - 10, y + 28], [x - 40, y + 44]]);
-    circle(ctx, x + 28, y - 26, 20, '#8d6e63');
-    circle(ctx, x + 22, y - 30, 5, '#6d534a');
-  },
-  trophy(ctx, x, y) {      // small, for the leaderboard button
-    shape(ctx, COLORS.accent, [[x - 14, y - 16], [x + 14, y - 16], [x + 8, y + 4], [x - 8, y + 4]]);
-    ctx.fillRect(x - 3, y + 2, 6, 10);
-    ctx.fillRect(x - 11, y + 11, 22, 5);
-  },
-};
-
 const GAMES = [
   { id: 'quickdraw', name: 'Quickdraw', about: 'Reaction duel. Lowest average wins.', create: quickdraw, lowWins: true, unit: ' ms' },
   { id: 'lantern', name: 'Lantern Hop', about: 'Keep the firefly clear of the reeds.', create: lanternHop, lowWins: false, unit: '' },
   { id: 'starfall', name: 'Starfall', about: 'Blast the falling rocks.', create: starfall, lowWins: false, unit: '' },
+  // its own page, with its own leaderboard; needs more than the one ESP32 button
+  { id: 'nova', name: 'Nova Squadron', about: 'Take down the armada.', href: 'nova/', lowWins: false, unit: '' },
 ];

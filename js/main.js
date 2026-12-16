@@ -25,16 +25,15 @@ function go(screen) {
 }
 
 function start(meta) {
+  if (meta.href) {
+    if (Input.device === 'esp32') Input.onStatus(`${meta.name} needs a controller or keyboard.`);
+    else location.href = meta.href;
+    return;
+  }
   state.meta = meta;
   state.game = meta.create();
   go('game');
 }
-
-// Three game cards in a row, with the leaderboard button underneath
-const MENU = [
-  ...GAMES.map((g, i) => ({ x: 40 + i * 303, y: 140, w: 274, h: 270 })),
-  { x: 330, y: 432, w: 300, h: 56 },
-];
 
 function updateMenu(presses) {
   const count = MENU.length;
@@ -110,28 +109,6 @@ function updateBoard(presses) {
   }
 }
 
-function drawMenu() {
-  text(ctx, 'IoT ARCADE', W / 2, 60, 60, COLORS.accent);
-  text(ctx, 'Pick a game', W / 2, 108, 20, COLORS.dim);
-  MENU.forEach((b, i) => {
-    const on = i === state.choice, game = GAMES[i], cx = b.x + b.w / 2;
-    ctx.fillStyle = on ? '#2c3050' : '#1d2036';
-    ctx.fillRect(b.x, b.y, b.w, b.h);
-    if (on) { ctx.strokeStyle = COLORS.accent; ctx.lineWidth = 4; ctx.strokeRect(b.x, b.y, b.w, b.h); }
-    if (game) {
-      ICONS[game.id](ctx, cx, b.y + 90);
-      text(ctx, game.name, cx, b.y + 180, 30);
-      text(ctx, game.about, cx, b.y + 215, 14, COLORS.dim);
-      const best = Scores.list(game.id)[0];
-      text(ctx, best ? `Best: ${best.name} ${best.score}${game.unit}` : 'No scores yet', cx, b.y + 246, 14, COLORS.cool);
-    } else {
-      ICONS.trophy(ctx, b.x + 50, b.y + 28);
-      text(ctx, 'Leaderboards', cx + 14, b.y + 29, 24);
-    }
-  });
-  text(ctx, 'Arrows / D-pad to choose, Enter / Cross to play, or click. ESP32: tap = next, hold = play', W / 2, H - 22, 16, COLORS.dim);
-}
-
 function drawName() {
   text(ctx, 'New high score!', W / 2, 90, 48, COLORS.accent);
   text(ctx, state.game.result, W / 2, 150, 24);
@@ -161,8 +138,8 @@ function drawBoard() {
     const y = 112 + i * 34;
     text(ctx, `${i + 1}.`, 290, y, 22, COLORS.dim, 'right');
     text(ctx, row.name, 310, y, 22, COLORS.text, 'left');
-    text(ctx, `${row.score}${meta.unit}`, 540, y, 22, COLORS.text, 'right');
-    text(ctx, row.device, 570, y, 18, COLORS.dim, 'left');
+    text(ctx, `${row.score}${meta.unit}`, 640, y, 22, COLORS.text, 'right');
+    text(ctx, row.device, 670, y, 18, COLORS.dim, 'left');
   });
   text(ctx, 'Left / right: other games. Select: ' + (state.meta ? 'play' : 'menu') + '. Back: menu.', W / 2, H - 48, 18, COLORS.dim);
   text(ctx, 'ESP32: tap for next game, hold for the menu', W / 2, H - 22, 18, COLORS.dim);
@@ -192,7 +169,7 @@ function frame(dt) {
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, W, H);
   if (state.screen === 'game') state.game.draw(ctx);
-  else if (state.screen === 'menu') drawMenu();
+  else if (state.screen === 'menu') drawMenu(ctx, state.choice);
   else if (state.screen === 'name') drawName();
   else if (state.screen === 'over') drawOver();
   else drawBoard();

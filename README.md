@@ -1,12 +1,13 @@
 # iot-arcade
 
-A browser arcade for the IoT Club: three games, a main menu and a top 10 for each.
+A browser arcade for the IoT Club: four games, a main menu and a top 10 for each.
 
 | Game | What it is | ESP32 button |
 |---|---|---|
 | Quickdraw | Reaction duel, lowest average wins | press on DRAW |
 | Lantern Hop | Fly a firefly between the reeds | press to hop |
 | Starfall | Shoot the falling rocks | hold = right, release = left, fires by itself |
+| [Nova Squadron](nova/) | Twin-stick space shooter with boss waves | not supported, use a controller or keyboard |
 
 ## Controls
 

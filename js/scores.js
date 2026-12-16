@@ -6,7 +6,18 @@ const Scores = (() => {
     data = JSON.parse(localStorage.getItem(KEY)) || {};
   } catch { /* storage blocked or damaged: start empty */ }
 
-  const list = (game) => (Array.isArray(data[game]) ? data[game] : []);
+  // Nova Squadron saves its own board; show its top 10 here too
+  function novaList() {
+    try {
+      return JSON.parse(localStorage.getItem('novaSquadron.board.v2') || '[]')
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 10)
+        .map((e) => ({ name: String(e.name), score: Number(e.score), device: `wave ${e.wave || 1}` }));
+    } catch {
+      return [];
+    }
+  }
+  const list = (game) => (game === 'nova' ? novaList() : Array.isArray(data[game]) ? data[game] : []);
   const better = (a, b, lowWins) => (lowWins ? a < b : a > b);
 
   return {
