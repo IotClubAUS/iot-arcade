@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IoT Arcade</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M9 0 3 9h4l-1 7 7-10H9z' fill='%23ffb84d'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <canvas id="screen" width="960" height="540" tabindex="0"
+            aria-label="IoT Arcade game screen. Use arrow keys and Enter.">Your browser does not support canvas.</canvas>
+    <div id="bar">
+      <button id="connect" type="button">Connect ESP32</button>
+      <span id="status" role="status">Keyboard ready. Press a button on a controller to use it.</span>
+    </div>
+  </main>
+  <script src="js/input.js"></script>
+  <script src="js/scores.js"></script>
+  <script src="js/games.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

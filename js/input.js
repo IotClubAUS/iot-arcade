@@ -1,0 +1,154 @@
+// One input layer for keyboard, controller, mouse/touch and the ESP32 button.
+// Everything becomes actions: up, down, left, right, a (select / flap / fire), b (back).
+const Input = (() => {
+  const KEYS = {
+    ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
+    ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+    Space: 'a', Enter: 'a', Escape: 'b', Backspace: 'b',
+  };
+  // Standard gamepad layout: 0 Cross, 1 Circle, 9 Options, 12-15 D-pad
+  const PAD = { 0: 'a', 1: 'b', 9: 'b', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+  const HOLD_MS = 600;
+  const UUID = {
+    service: '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+    rx: '6e400002-b5a3-f393-e0a9-e50e24dcca9e',
+    tx: '6e400003-b5a3-f393-e0a9-e50e24dcca9e',
+  };
+
+  let queue = [];
+  const keys = new Set();
+  let padHeld = new Set();
+  let pointer = false;
+  let espDownAt = 0;       // when the ESP32 button went down, 0 if up
+  let espUsed = false;     // this press has already done something
+  let rx = null;
+  let writing = Promise.resolve();
+
+  const api = {
+    mode: 'menu',          // 'menu': tap = next, hold = select. 'game': press = a
+    device: 'keyboard',    // last device used
+    esp: false,            // ESP32 connected
+    onStatus: () => {},
+  };
+
+  function push(action, device, extra = {}) {
+    api.device = device;
+    queue.push({ action, device, ...extra });
+  }
+
+  addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return;
+    const action = KEYS[e.code];
+    const char = /^[a-z0-9]$/i.test(e.key) ? e.key.toUpperCase() : '';
+    if (!action && !char) return;
+    if (action) e.preventDefault();
+    if (e.repeat) return;
+    if (action) keys.add(e.code);
+    push(action || '', 'keyboard', { char, key: e.code });
+  });
+  addEventListener('keyup', (e) => keys.delete(e.code));
+  addEventListener('blur', () => { keys.clear(); pointer = false; });
+  addEventListener('pointerup', () => { pointer = false; });
+  addEventListener('pointercancel', () => { pointer = false; });
+  addEventListener('gamepadconnected', (e) => api.onStatus(`Controller connected: ${e.gamepad.id}`));
+  addEventListener('gamepaddisconnected', () => api.onStatus('Controller disconnected.'));
+
+  api.pointerDown = (x, y) => { pointer = true; push('a', 'pointer', { x, y }); };
+
+  function pollPads() {
+    const now = new Set();
+    for (const pad of navigator.getGamepads ? navigator.getGamepads() : []) {
+      if (!pad) continue;
+      for (const [i, action] of Object.entries(PAD)) if (pad.buttons[i]?.pressed) now.add(action);
+      if (pad.axes[0] < -0.5) now.add('left');
+      if (pad.axes[0] > 0.5) now.add('right');
+      if (pad.axes[1] < -0.5) now.add('up');
+      if (pad.axes[1] > 0.5) now.add('down');
+    }
+    for (const action of now) if (!padHeld.has(action)) push(action, 'controller');
+    padHeld = now;
+  }
+
+  // Lines sent by the ESP32 sketch
+  function onLine(line) {
+    if (line === 'BTN DOWN') {
+      espDownAt = performance.now();
+      espUsed = api.mode === 'game';
+      if (espUsed) push('a', 'esp32');
+      api.device = 'esp32';
+    } else if (line === 'BTN UP') {
+      if (espDownAt && !espUsed && api.mode === 'menu') push('down', 'esp32');
+      espDownAt = 0;
+    } else if (line.startsWith('HIT ')) {
+      // the armed press: reaction time measured on the chip
+      espDownAt = performance.now();
+      espUsed = true;
+      push('a', 'esp32', { ms: Number(line.slice(4)) });
+    }
+  }
+
+  api.send = (cmd) => {
+    if (!api.esp) return;
+    const data = new TextEncoder().encode(cmd + '\n');
+    writing = writing.then(() => rx.writeValueWithoutResponse(data)).catch(() => {});
+  };
+
+  api.connectESP = async () => {
+    if (!navigator.bluetooth) {
+      api.onStatus('This browser has no Web Bluetooth. Use Chrome or Edge on a laptop or Android.');
+      return;
+    }
+    try {
+      api.onStatus('Choose "esp32game" in the list.');
+      const device = await navigator.bluetooth.requestDevice({
+        filters: [{ name: 'esp32game' }], optionalServices: [UUID.service],
+      });
+      api.onStatus('Connecting...');
+      const service = await (await device.gatt.connect()).getPrimaryService(UUID.service);
+      rx = await service.getCharacteristic(UUID.rx);
+      const tx = await service.getCharacteristic(UUID.tx);
+      let buffer = '';
+      tx.addEventListener('characteristicvaluechanged', (e) => {
+        buffer += new TextDecoder().decode(e.target.value);
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        lines.forEach((l) => onLine(l.trim()));
+      });
+      await tx.startNotifications();
+      device.addEventListener('gattserverdisconnected', () => {
+        api.esp = false;
+        espDownAt = 0;
+        api.onStatus('ESP32 disconnected. Press Connect ESP32 to reconnect.');
+      }, { once: true });
+      api.esp = true;
+      api.send('HELLO');
+      api.onStatus('ESP32 connected. In menus: tap = next, hold = select.');
+    } catch (err) {
+      api.onStatus(`Could not connect to the ESP32 (${err.message}). Check it is on and try again.`);
+    }
+  };
+
+  api.setMode = (mode) => {
+    if (mode !== api.mode) espUsed = true;   // a press that started elsewhere does nothing
+    api.mode = mode;
+  };
+
+  // Call once per frame: returns the new presses
+  api.poll = () => {
+    pollPads();
+    if (api.mode === 'menu' && espDownAt && !espUsed && performance.now() - espDownAt >= HOLD_MS) {
+      espUsed = true;
+      push('a', 'esp32');
+    }
+    const out = queue;
+    queue = [];
+    return out;
+  };
+
+  api.held = (action) =>
+    padHeld.has(action) || [...keys].some((k) => KEYS[k] === action) ||
+    (action === 'a' && (pointer || espDownAt > 0));
+
+  return api;
+})();

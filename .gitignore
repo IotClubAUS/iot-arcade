@@ -1,0 +1,13 @@
+# WiFi credentials
+secrets.h
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Build files
+build/
+*.bin
+*.elf
+*.map
