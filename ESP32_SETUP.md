@@ -1,61 +1,41 @@
 # ESP32 setup
 
-How to turn an ESP32 into the arcade's button. An easier-to-read copy is in the arcade itself: the **gear icon > ESP32 setup**.
+How to turn an ESP32 into the arcade's controller, with a joystick and a gyro. An easier-to-read copy is in the arcade itself: the **gear icon > ESP32 setup**.
 
 ## What you need
 
-| Part | Needed? |
+| Part | Notes |
 |---|---|
-| ESP32 dev board (classic ESP32 devkit or ESP32-C3 SuperMini) | yes |
-| USB cable that carries data (some only charge) | yes |
-| Laptop with Bluetooth, and Chrome or Edge | yes |
-| Push button, breadboard, 2 jumper wires | optional |
-| LED and 220 Ω resistor | optional |
-| USB power bank, to play without a cable to the laptop | optional |
+| ESP32 dev board | classic ESP32 devkit or ESP32-C3 SuperMini |
+| KY-023 joystick module | its click is the button |
+| MPU6050 gyro module (GY-521) | you may have to solder its pins |
+| Jumper wires, and a breadboard if you like | |
+| USB cable that carries data | some only charge |
+| Laptop with Bluetooth, and Chrome or Edge | |
 
-The board's own **BOOT** button and LED are enough to play.
+Either sensor also works on its own.
 
 ## Wiring
 
-With the onboard button and LED, there is **nothing to wire**.
+| Module pin | Classic ESP32 | C3 SuperMini |
+|---|---|---|
+| Joystick +5V | **3V3** | **3V3** |
+| Joystick GND | GND | GND |
+| Joystick VRx | GPIO 34 | GPIO 0 |
+| Joystick VRy | GPIO 35 | GPIO 1 |
+| Joystick SW | GPIO 32 | GPIO 3 |
+| MPU6050 VCC | 3V3 | 3V3 |
+| MPU6050 GND | GND | GND |
+| MPU6050 SDA | GPIO 21 | GPIO 5 |
+| MPU6050 SCL | GPIO 22 | GPIO 6 |
 
-### External button (bigger, nicer to press)
+Power the joystick from **3V3, not 5V**, even though its pin says 5V.
 
-```
-ESP32 GPIO 4  ──────  button  ──────  GND
-```
-
-No resistor is needed; the sketch uses the internal pull-up. Then set `BTN_PIN = 4` in the sketch.
-
-On a 4-leg breadboard button, use two legs on **diagonally opposite** corners.
-
-Don't put an external button on GPIO 0 (classic) or GPIO 9 (C3): holding it while the board powers up stops the sketch from starting.
-
-### External LED
-
-```
-ESP32 GPIO 5  ──  220 Ω  ──  LED long leg (+)    LED short leg (−)  ──  GND
-```
-
-Then set `LED_PIN = 5` and `LED_ACTIVE_LOW = false`.
-
-### Pins in the sketch
-
-| Setup | `LED_PIN` | `LED_ACTIVE_LOW` | `BTN_PIN` |
-|---|---|---|---|
-| Classic ESP32, onboard (default) | 2 | false | 0 |
-| ESP32-C3 SuperMini, onboard | 8 | true | 9 |
-| External button and LED | 5 | false | 4 |
+The sketch picks the pins for the board you select in the IDE, so there is nothing to edit.
 
 ## The code
 
-The sketch is [quickdraw/firmware/quickdraw/quickdraw.ino](quickdraw/firmware/quickdraw/quickdraw.ino). It works for the whole arcade, not only Quickdraw. The pin lines are near the top:
-
-```cpp
-const int  LED_PIN        = 2;
-const bool LED_ACTIVE_LOW = false;
-const int  BTN_PIN        = 0;
-```
+The sketch is [quickdraw/firmware/quickdraw/quickdraw.ino](quickdraw/firmware/quickdraw/quickdraw.ino). It works for the whole arcade, not only Quickdraw.
 
 Keep `#define USE_BLE 1`. The website talks to the board over Bluetooth, so no WiFi name, password or `secrets.h` is needed.
 
@@ -80,15 +60,19 @@ Safari, Firefox and iPhones don't support Web Bluetooth.
 
 ## Controls
 
-| Where | Tap | Hold |
+| Where | Joystick | Gyro |
 |---|---|---|
-| Menus | next item | select |
-| Name and ID | next row or key | pick the row, then the key |
-| Quickdraw | press on DRAW | |
-| Capy Hop | hop | 3 seconds: pause menu |
-| Nova Squadron | double tap: ion pulse | climb (release to dive), 3 seconds: pause menu |
+| Menus | push to move, click to select | tilt to move |
+| Name and ID | push to move, click to type | tilt to move |
+| Quickdraw | click on DRAW | flick on DRAW |
+| Capy Hop | click or push up to hop | flick or tilt up to hop |
+| Nova Squadron | push to fly, click for ion pulse | tilt to fly, flick for ion pulse |
 
-In Nova Squadron the guns aim and fire on their own.
+Hold the joystick click for 3 seconds to pause. In Nova Squadron the guns aim and fire on their own.
+
+The board takes the resting position of the stick and gyro as the centre when you connect, so keep them still while you click **Connect ESP32**.
+
+If tilting moves the wrong way, change `TILT_FLIP_X`, `TILT_FLIP_Y` or `TILT_SWAP` near the top of the sketch.
 
 ## Battery power
 
@@ -106,6 +90,8 @@ Set the boost to 5 V before connecting the board. Switch the battery off before 
 | No port in the Arduino IDE | Use a data USB cable. Some boards need the CP210x or CH340 USB driver. |
 | Serial Monitor is blank on a C3 | Enable **USB CDC On Boot** and upload again. |
 | `esp32game` isn't in the list | Check the Serial Monitor says Bluetooth ready. Disconnect other laptops or phones: only one can connect. |
-| Connected, but presses do nothing | Check `BTN_PIN` matches your wiring. The Serial Monitor shows `-> BTN DOWN` on each press. |
+| Connected, but the click does nothing | Check the joystick SW wire. The Serial Monitor shows `-> BTN DOWN` on each click. |
+| The stick does nothing | Check VRx and VRy, then reconnect with the stick at rest. |
+| Tilting does nothing | The Serial Monitor should say `Gyro found` at start. If not, check SDA and SCL. |
 | LED is on when it should be off | Flip `LED_ACTIVE_LOW`. |
 | Several boards in one room | Give each a different name in `BLEDevice::init("esp32game")`, and match it in `js/input.js` (`filters: [{ name: 'esp32game' }]`). |

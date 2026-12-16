@@ -1,4 +1,4 @@
-// One input layer for keyboard, controller, mouse/touch and the ESP32 button.
+// One input layer for keyboard, controller, mouse/touch and the ESP32 (joystick, gyro, button).
 // Everything becomes actions: up, down, left, right, a (select / flap / fire), b (back).
 const Input = (() => {
   const KEYS = {
@@ -23,6 +23,7 @@ const Input = (() => {
   let espDownAt = 0;       // when the ESP32 button went down, 0 if up
   let espUsed = false;     // this press has already done something
   let espMenu = false;     // this press has already opened the menu
+  let stickDir = { x: 0, y: 0 };
   let rx = null;
   let writing = Promise.resolve();
 
@@ -32,7 +33,23 @@ const Input = (() => {
     esp: false,            // ESP32 connected
     onStatus: () => {},
     onButton: () => {},    // raw ESP32 press (true) and release (false)
+    stick: false,          // the ESP32 has a joystick or gyro
+    axes: { x: 0, y: 0 },  // where it points, -1..1
+    onAxes: () => {},
+    onFlick: () => {},
   };
+
+  // Pushing the stick or tilting acts like the D-pad, once per push
+  function onStick(x, y) {
+    api.axes = { x, y };
+    api.onAxes(api.axes);
+    for (const [axis, value, low, high] of [['x', x, 'left', 'right'], ['y', y, 'up', 'down']]) {
+      const size = Math.abs(value);
+      const dir = size > 0.6 ? Math.sign(value) : size < 0.35 ? 0 : stickDir[axis];
+      if (dir && dir !== stickDir[axis]) push(dir < 0 ? low : high, 'stick');
+      stickDir[axis] = dir;
+    }
+  }
 
   function push(action, device, extra = {}) {
     api.device = device;
@@ -78,12 +95,23 @@ const Input = (() => {
   // Lines sent by the ESP32 sketch
   function onLine(line) {
     if (line === 'BTN DOWN' || line === 'BTN UP') api.onButton(line === 'BTN DOWN');
-    if (line === 'BTN DOWN') {
+    const device = api.stick ? 'stick' : 'esp32';
+    if (line === 'STICK') {
+      api.stick = true;
+      api.onStatus('ESP32 connected. Joystick or tilt to move, click to select.');
+    } else if (line.startsWith('AX ')) {
+      const [x, y] = line.slice(3).split(' ').map((n) => Number(n) / 100);
+      onStick(x || 0, y || 0);
+    } else if (line === 'FLICK') {
+      api.onFlick();
+      if (api.mode === 'game') push('a', 'stick');   // ignored in menus, too easy to do by accident
+    } else if (line === 'BTN DOWN') {
       espDownAt = performance.now();
       espMenu = false;
-      espUsed = api.mode === 'game';
-      if (espUsed) push('a', 'esp32');
-      api.device = 'esp32';
+      // with a stick to move around, a click selects at once
+      espUsed = api.stick || api.mode === 'game';
+      if (espUsed) push('a', device);
+      api.device = device;
     } else if (line === 'BTN UP') {
       if (espDownAt && !espUsed && api.mode === 'menu') push('down', 'esp32');
       espDownAt = 0;
@@ -91,7 +119,7 @@ const Input = (() => {
       // the armed press: reaction time measured on the chip
       espDownAt = performance.now();
       espUsed = true;
-      push('a', 'esp32', { ms: Number(line.slice(4)) });
+      push('a', device, { ms: Number(line.slice(4)) });
     }
   }
 
@@ -125,11 +153,14 @@ const Input = (() => {
       await tx.startNotifications();
       device.addEventListener('gattserverdisconnected', () => {
         api.esp = false;
+        api.stick = false;
         espDownAt = 0;
+        onStick(0, 0);
         api.onStatus('ESP32 disconnected. Press Connect ESP32 to reconnect.');
       }, { once: true });
       api.esp = true;
       api.send('HELLO');
+      api.send('SENSORS');
       api.onStatus('ESP32 connected. In menus: tap = next, hold = select.');
     } catch (err) {
       api.onStatus(`Could not connect to the ESP32 (${err.message}). Check it is on and try again.`);

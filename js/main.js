@@ -31,7 +31,7 @@ function checkIn(then) {
 const tellFrame = (msg) => frameEl.contentWindow?.postMessage(msg, '*');
 
 function openEmbedded(meta) {
-  const esp = Input.device === 'esp32' ? '&esp=1' : '';
+  const esp = Input.device === 'esp32' || Input.device === 'stick' ? `&esp=1${Input.stick ? '&stick=1' : ''}` : '';
   frameEl.src = `${meta.href}index.html?embed=1${esp}`;
   frameEl.style.visibility = 'visible';
   frameEl.hidden = false;
@@ -45,6 +45,8 @@ function closeEmbedded() {
 }
 
 Input.onButton = (down) => { if (state.screen === 'embed') tellFrame({ type: 'esp', down }); };
+Input.onAxes = ({ x, y }) => { if (state.screen === 'embed') tellFrame({ type: 'stick', x, y }); };
+Input.onFlick = () => { if (state.screen === 'embed') tellFrame({ type: 'flick' }); };
 
 addEventListener('message', (e) => {
   if (frameEl.hidden || e.source !== frameEl.contentWindow) return;
@@ -81,6 +83,7 @@ function resume() {
     frameEl.style.visibility = 'visible';
     frameEl.focus();
     tellFrame({ type: 'resume' });
+    tellFrame({ type: 'stick', ...Input.axes });
     go('embed');
   } else {
     state.game.resume?.();

@@ -20,15 +20,30 @@
           <button type="button" id="guide-close">Close</button>
         </header>
         <div id="guide-body" tabindex="0">
-          <p class="hint">Scroll with the mouse, arrows or D-pad. On the ESP32, tap to scroll and hold to close.</p>
+          <p class="hint">Scroll with the mouse, arrows or D-pad. On the ESP32, tilt or push the stick to scroll, and click to close.</p>
 
           <h2>What you need</h2>
           <ul>
             <li>An <b>ESP32</b> board (classic devkit or C3 SuperMini)</li>
-            <li>A <b>USB data cable</b> (some cables only charge)</li>
+            <li>A <b>KY-023 joystick</b> and an <b>MPU6050 gyro</b> (GY-521)</li>
+            <li><b>Jumper wires</b> and a <b>USB data cable</b> (some cables only charge)</li>
             <li>A laptop with <b>Bluetooth</b> and <b>Chrome or Edge</b></li>
           </ul>
-          <p>The board's own <b>BOOT</b> button is enough. There is nothing to wire.</p>
+
+          <h2>Wiring</h2>
+          <table>
+            <tr><th>Module pin</th><th>Classic ESP32</th><th>C3 SuperMini</th></tr>
+            <tr><td>Joystick +5V</td><td>3V3</td><td>3V3</td></tr>
+            <tr><td>Joystick GND</td><td>GND</td><td>GND</td></tr>
+            <tr><td>Joystick VRx</td><td>34</td><td>0</td></tr>
+            <tr><td>Joystick VRy</td><td>35</td><td>1</td></tr>
+            <tr><td>Joystick SW</td><td>32</td><td>3</td></tr>
+            <tr><td>Gyro VCC</td><td>3V3</td><td>3V3</td></tr>
+            <tr><td>Gyro GND</td><td>GND</td><td>GND</td></tr>
+            <tr><td>Gyro SDA</td><td>21</td><td>5</td></tr>
+            <tr><td>Gyro SCL</td><td>22</td><td>6</td></tr>
+          </table>
+          <p class="warn">Power the joystick from 3V3, not 5V, even though its pin says 5V.</p>
 
           <h2>1. Put the code on the board</h2>
           <ol>
@@ -47,21 +62,15 @@
             <li>Pick <b>esp32game</b>, then <b>Pair</b>.</li>
           </ol>
 
-          <h2>Pins in the code</h2>
+          <h2>Controls</h2>
           <table>
-            <tr><th>Setup</th><th>LED_PIN</th><th>LED_ACTIVE_LOW</th><th>BTN_PIN</th></tr>
-            <tr><td>Classic ESP32 (default)</td><td>2</td><td>false</td><td>0</td></tr>
-            <tr><td>C3 SuperMini</td><td>8</td><td>true</td><td>9</td></tr>
-            <tr><td>Your own button and LED</td><td>5</td><td>false</td><td>4</td></tr>
+            <tr><th>Where</th><th>Joystick</th><th>Gyro</th></tr>
+            <tr><td>Menus</td><td>push, click</td><td>tilt</td></tr>
+            <tr><td>Quickdraw</td><td>click</td><td>flick</td></tr>
+            <tr><td>Capy Hop</td><td>click or push up</td><td>flick</td></tr>
+            <tr><td>Nova Squadron</td><td>fly, click to pulse</td><td>tilt, flick to pulse</td></tr>
           </table>
-
-          <h2>Your own button (optional)</h2>
-          <pre>GPIO 4  ----  button  ----  GND</pre>
-          <p>No resistor needed. Use two legs on opposite corners, and set <code>BTN_PIN = 4</code>.</p>
-
-          <h2>Your own LED (optional)</h2>
-          <pre>GPIO 5  ----  220 ohm  ----  LED long leg
-LED short leg  ----  GND</pre>
+          <p>Hold the click for 3 seconds to pause. Keep the stick and board still while connecting: that position becomes the centre.</p>
 
           <h2>Battery power (optional)</h2>
           <p class="warn">Never connect a LiPo to the 3V3 pin. A full cell is 4.2 V and can damage the board.</p>
@@ -82,7 +91,8 @@ LED short leg  ----  GND</pre>
             <tr><th>Problem</th><th>Try</th></tr>
             <tr><td>No port shows up</td><td>Use a data cable. You may need the CP210x or CH340 driver.</td></tr>
             <tr><td>esp32game is not listed</td><td>Disconnect other laptops or phones. Only one can connect.</td></tr>
-            <tr><td>Presses do nothing</td><td>Check BTN_PIN matches your wiring.</td></tr>
+            <tr><td>Click does nothing</td><td>Check the joystick SW wire.</td></tr>
+            <tr><td>Tilting does nothing</td><td>Check the gyro SDA and SCL wires.</td></tr>
             <tr><td>LED is on when it should be off</td><td>Flip LED_ACTIVE_LOW.</td></tr>
           </table>
         </div>

@@ -9,16 +9,9 @@ A reflex game in the style of a cowboy duel. An ESP32 with a button and an LED i
 
 ## Hardware
 
-An ESP32 dev board (classic ESP32 devkit or ESP32-C3 SuperMini). The MVP uses only the onboard LED and BOOT button, so no wiring is needed.
+An ESP32 dev board (classic ESP32 devkit or ESP32-C3 SuperMini), with a KY-023 joystick whose click is the button, and optionally an MPU6050 gyro. Wiring is in [ESP32_SETUP.md](../ESP32_SETUP.md).
 
-| Board | LED | Button | In the sketch |
-|---|---|---|---|
-| Classic ESP32 devkit | GPIO 2 | GPIO 0 (BOOT) | `LED_PIN = 2`, `LED_ACTIVE_LOW = false`, `BTN_PIN = 0` |
-| ESP32-C3 SuperMini | GPIO 8 (active LOW) | GPIO 9 (BOOT) | `LED_PIN = 8`, `LED_ACTIVE_LOW = true`, `BTN_PIN = 9` |
-
-The sketch is set up for the classic ESP32. For a C3 SuperMini, change those three lines.
-
-To add an external button later, wire it between `BTN_PIN` and GND. The sketch uses the internal pull-up, so no resistor is needed.
+To use the board's BOOT button instead of the joystick, set `BTN_PIN` to 0 (classic) or 9 (C3) in the sketch.
 
 ## Setup
 

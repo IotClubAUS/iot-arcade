@@ -228,5 +228,5 @@ function drawMenu(ctx, choice) {
   const s = MENU[GAMES.length + 2], picked = choice === GAMES.length + 2;
   drawGearIcon(ctx, s, picked);
 
-  neonText(ctx, 'ARROWS / D-PAD: MOVE     ENTER / X: PLAY     ESP32: TAP = NEXT, HOLD = PLAY', W / 2, H - 18, 15, COLORS.dim, 0, 600, BODY_FONT);
+  neonText(ctx, Input.stick ? 'JOYSTICK OR TILT: MOVE     CLICK: PLAY' : 'ARROWS / D-PAD: MOVE     ENTER / X: PLAY     ESP32: TAP = NEXT, HOLD = PLAY', W / 2, H - 18, 15, COLORS.dim, 0, 600, BODY_FONT);
 }

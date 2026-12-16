@@ -193,7 +193,8 @@ const angDiff = (a, b) => { let d = b - a; while(d > Math.PI) d -= Math.PI * 2; 
 const query = new URLSearchParams(location.search);
 const embedded = parent !== window && query.has('embed');
 const auto = embedded && query.has('esp');   // one-button flying
-let espHeld = false, lastTap = 0, beforePause = null;
+const stick = auto && query.has('stick');   // joystick or gyro steers, click or flick = ion pulse
+let espHeld = false, lastTap = 0, beforePause = null, stickX = 0, stickY = 0;
 const tellArcade = msg => parent.postMessage(msg, '*');
 function nearestTarget(){
   let best = null, bd = Infinity;
@@ -832,8 +833,8 @@ function update(dt, pad){
       if(pad.pulse) doPulse = true;
     }
     if(auto){
-      mx = clamp((200 - P.x) / 80, -1, 1);
-      my = espHeld ? -1 : 1;
+      mx = stick ? stickX : clamp((200 - P.x) / 80, -1, 1);
+      my = stick ? stickY : espHeld ? -1 : 1;
       const target = nearestTarget();
       aimTarget = target ? Math.atan2(target.y - P.y, target.x - P.x) : 0;
       firing = !!target;
@@ -1426,7 +1427,7 @@ function draw(){
 
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   hud();
-  if(state === 'ready' && embedded) centerText('Press to launch', auto ? 'Hold = climb, release = dive, double tap = ion pulse' : padConnected ? 'Left stick to fly, right stick to aim and fire' : 'WASD to fly, arrows or mouse to aim and fire');
+  if(state === 'ready' && embedded) centerText('Press to launch', stick ? 'Joystick or tilt to fly, click or flick for ion pulse' : auto ? 'Hold = climb, release = dive, double tap = ion pulse' : padConnected ? 'Left stick to fly, right stick to aim and fire' : 'WASD to fly, arrows or mouse to aim and fire');
   else if(state === 'ready') centerText(`READY, ${pilot ? pilot.name.toUpperCase() : 'PILOT'}`,
     padConnected ? 'Move the left stick or press ✕ to launch' : 'Press any key or click to launch');
   else if(state === 'paused') centerText('PAUSED', 'Press P, Esc or Options to resume');
@@ -1460,12 +1461,17 @@ if(embedded){
     if(m.type === 'sound') muted = !m.on;
     else if(m.type === 'pause' && state !== 'paused'){ beforePause = state; state = 'paused'; held.clear(); mouse.down = false; espHeld = false; }
     else if(m.type === 'resume' && state === 'paused'){ state = beforePause; ensureAudio(); }
+    else if(m.type === 'stick' && stick){
+      stickX = clamp(+m.x || 0, -1, 1); stickY = clamp(+m.y || 0, -1, 1);
+      if(state === 'ready' && Math.hypot(stickX, stickY) > 0.5) beginMission();
+    }
+    else if(m.type === 'flick' && stick && state === 'play') pulseQ = true;
     else if(m.type === 'esp' && auto && state !== 'paused'){
       espHeld = !!m.down;
       if(!espHeld) return;
       const now = performance.now();
       if(state === 'ready') beginMission();
-      else if(state === 'play' && now - lastTap < 300) pulseQ = true;
+      else if(state === 'play' && (stick || now - lastTap < 300)) pulseQ = true;
       lastTap = now;
     }
   });

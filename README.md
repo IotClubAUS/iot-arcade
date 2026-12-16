@@ -2,11 +2,11 @@
 
 A browser arcade for the IoT Club: three games, a main menu and one shared leaderboard.
 
-| Game | What it is | ESP32 button |
+| Game | What it is | ESP32 joystick and gyro |
 |---|---|---|
 | Quickdraw | Reaction duel, lowest average wins | press on DRAW |
 | Capy Hop | Hop a capybara between the reeds | press to hop |
-| [Nova Squadron](nova/) | Twin-stick space shooter with boss waves | guns auto-aim; hold = climb, release = dive, double tap = ion pulse |
+| [Nova Squadron](nova/) | Twin-stick space shooter with boss waves | stick or tilt to fly, click or flick for ion pulse; guns auto-aim |
 
 Wiring, upload steps and troubleshooting: **[ESP32_SETUP.md](ESP32_SETUP.md)**.
 
