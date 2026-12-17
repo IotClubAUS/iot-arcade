@@ -1,4 +1,4 @@
-// Screens: pilot check-in -> menu -> game (canvas, or embedded page) -> game over.
+// Screens: menu -> pilot check-in (first game only) -> game (canvas, or embedded page) -> game over.
 // "pause" and "over" are the same kind of list, so every input works the same way.
 const canvas = document.getElementById('screen');
 const ctx = canvas.getContext('2d');
@@ -317,5 +317,4 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 canvas.focus();
-if (!Pilot.current) checkIn(toMenu);
-requestAnimationFrame(loop);
+requestAnimationFrame(loop);   // always open on the main menu; start() asks for the pilot

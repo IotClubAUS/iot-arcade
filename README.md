@@ -21,7 +21,7 @@ Wiring, upload steps and troubleshooting: **[ESP32_SETUP.md](ESP32_SETUP.md)**.
 
 ## Pilot check-in
 
-Enter a name and ID once; every game saves scores under it. Type it, pick letters with the D-pad, or on the ESP32 tap to move and hold to pick a row, then a key. Change it with **Switch user** on the main menu or the game over screen. The pause menu has Resume, Restart and Exit. The speaker icon (or M) turns sound off.
+The site always opens on the main menu. The first time you start a game, enter a name and ID once; every game saves scores under it. Type it, pick letters with the D-pad, or on the ESP32 tap to move and hold to pick a row, then a key. Change it with **Switch user** on the main menu or the game over screen. The pause menu has Resume, Restart and Exit. The speaker icon (or M) turns sound off.
 
 ## ESP32
 
