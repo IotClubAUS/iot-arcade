@@ -11,22 +11,23 @@ function neonText(ctx, str, x, y, size, color, glow = 0, weight = 700, font = TI
 }
 
 // Pixel art: each letter is one coloured square, "." is empty
-const PALETTE = { y: '#ffd23f', o: '#ff8c32', w: '#ffffff', c: '#4fe3ff', b: '#3a6df0', p: '#a77bff', g: '#8b93ad', r: '#ff4d6d', n: '#b9845a', d: '#7a5134', k: '#20140c' };
+const PALETTE = { y: '#ffd23f', o: '#ff8c32', w: '#ffffff', c: '#4fe3ff', b: '#3a6df0', p: '#a77bff', g: '#8b93ad', r: '#ff4d6d', n: '#b9845a', d: '#7a5134', k: '#20140c', e: '#3fbf5a', f: '#1f7a3a', l: '#c9f27a' };
 
 const SPRITES = {
+  // five start lamps on a gantry, over a chequered line
   quickdraw: [
-    '......yyyy..',
-    '.....yyyy...',
-    '....yyyy....',
-    '...yyyy.....',
-    '..yyyyyyyy..',
-    '.....yyyo...',
-    '....yyyo....',
-    '...yyyo.....',
-    '...yyo......',
-    '..yyo.......',
-    '..yo........',
-    '..o.........',
+    '............',
+    'gggggggggggg',
+    'grrgrrgrrggg',
+    'grrgrrgrrggg',
+    'gggggggggggg',
+    '.g........g.',
+    '.g........g.',
+    '............',
+    'wkwkwkwkwkwk',
+    'kwkwkwkwkwkw',
+    '............',
+    '............',
   ],
   lantern: [
     '..ccccowwww.',
@@ -67,12 +68,15 @@ function sprite(ctx, rows, cx, cy, px) {
   }));
 }
 
-const NEON = { quickdraw: COLORS.accent, lantern: COLORS.good, nova: COLORS.cool };
-const GENRE = { quickdraw: 'REACTION', lantern: 'FLYING', nova: 'SPACE COMBAT' };
+// a croc chasing the capybara
+SPRITES.chomp = CHOMP_ART.croc(false).map((row, i) => row + '..' + CHOMP_ART.capy(true, false)[i]);
+
+const NEON = { quickdraw: COLORS.accent, lantern: COLORS.good, nova: COLORS.cool, chomp: '#ff7ad9' };
+const GENRE = { quickdraw: 'REACTION', lantern: 'FLYING', nova: 'SPACE COMBAT', chomp: 'MAZE CHASE' };
 
 // Cabinets in a row, with two buttons underneath
 const MENU = [
-  ...GAMES.map((g, i) => ({ x: 60 + i * 290, y: 138, w: 260, h: 298 })),
+  ...GAMES.map((g, i) => ({ x: 30 + i * 225, y: 138, w: 210, h: 298 })),
   { x: 200, y: 450, w: 270, h: 46 },   // high scores
   { x: 490, y: 450, w: 270, h: 46 },   // switch user
   { x: 14, y: 480, w: 48, h: 48 },     // settings (gear)
@@ -116,14 +120,15 @@ function drawCabinet(ctx, game, box, on, t) {
   // lit marquee with the game name
   ctx.fillStyle = on ? neon : '#131d36';
   ctx.fillRect(x + 10, y + 12, w - 20, 34);
-  neonText(ctx, game.name.toUpperCase(), cx, y + 30, 17, on ? COLORS.bg : neon);
+  neonText(ctx, game.name.toUpperCase(), cx, y + 30, 14, on ? COLORS.bg : neon);
 
   // screen with scanlines
   ctx.fillStyle = '#050410';
   ctx.beginPath();
   ctx.roundRect(x + 16, y + 56, w - 32, 146, 10);
   ctx.fill();
-  sprite(ctx, SPRITES[game.id], cx, y + 121 + (on && !calm ? Math.round(Math.sin(t * 4) * 4) : 0), 8);
+  const art = SPRITES[game.id];
+  sprite(ctx, art, cx, y + 121 + (on && !calm ? Math.round(Math.sin(t * 4) * 4) : 0), art[0].length > 12 ? 6 : 8);
   neonText(ctx, GENRE[game.id], cx, y + 188, 11, neon);
   ctx.fillStyle = '#00000055';
   for (let line = y + 58; line < y + 200; line += 4) ctx.fillRect(x + 16, line, w - 32, 1);

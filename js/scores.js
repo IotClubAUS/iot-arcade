@@ -1,15 +1,16 @@
 // One scoring scale for every game: each is worth up to 1000 points.
-// A player's total is their best Quickdraw + best Capy Hop + best Nova Squadron (max 3000).
+// A player's total is their best Quickdraw + Capy Hop + Nova Squadron + Capy Chomp (max 4000).
 const Scores = (() => {
   const KEY = 'iot-arcade-scores';
   const NOVA_KEY = 'novaSquadron.board.v2';   // Nova Squadron keeps its own list of runs
-  const GAME_IDS = ['quickdraw', 'lantern', 'nova'];
+  const GAME_IDS = ['quickdraw', 'lantern', 'nova', 'chomp'];
 
   // raw result -> points. Change these to make a game harder or easier to max out.
   const RULES = {
     quickdraw: (ms) => (650 - ms) * 2,       // 150 ms average or faster = 1000
     lantern: (reeds) => reeds * 40,          // 25 reeds = 1000
     nova: (score) => score / 10,             // 10,000 in Nova = 1000
+    chomp: (score) => score / 5,             // 5,000 in Capy Chomp = 1000
   };
   const points = (game, raw) => Math.round(Math.max(0, Math.min(1000, RULES[game](raw))));
 

@@ -67,6 +67,7 @@ Safari, Firefox and iPhones don't support Web Bluetooth.
 | Quickdraw | click on DRAW | flick on DRAW |
 | Capy Hop | click or push up to hop | flick or tilt up to hop |
 | Nova Squadron | push to fly, click for ion pulse | tilt to fly, flick for ion pulse |
+| Capy Chomp | push to steer | tilt to steer |
 
 Hold the joystick click for 3 seconds to pause. In Nova Squadron the guns aim and fire on their own.
 

@@ -104,7 +104,7 @@ function finishGame() {
     const earned = Scores.points(meta.id, game.score);
     Scores.add(meta.id, { name: pilot.name, id: pilot.id, score: game.score, ...game.extra });
     game.result = `${earned} / 1000 points  (${game.raw || game.result})`;
-    state.saved = `Your total: ${Scores.player(pilot.id).total} / 3000`;
+    state.saved = `Your total: ${Scores.player(pilot.id).total} / ${GAMES.length * 1000}`;
   }
   Sound.select();
   go('over');
@@ -232,9 +232,9 @@ function drawList() {
 // one table: each player's best in every game, and the total
 function drawBoard() {
   text(ctx, 'HIGH SCORES', W / 2, 50, 40, COLORS.accent);
-  const columns = [['Quickdraw', 520], ['Capy Hop', 640], ['Nova', 750], ['Total', 870]];
+  const columns = [['Quickdraw', 450], ['Capy Hop', 560], ['Nova', 650], ['Chomp', 750], ['Total', 870]];
   text(ctx, 'Player', 110, 100, 16, COLORS.dim, 'left');
-  text(ctx, 'ID', 300, 100, 16, COLORS.dim, 'left');
+  text(ctx, 'ID', 260, 100, 16, COLORS.dim, 'left');
   columns.forEach(([label, x]) => text(ctx, label, x, 100, 16, COLORS.cool, 'right'));
   const rows = Scores.table().slice(0, 10);
   if (!rows.length) text(ctx, 'No scores yet. Play a game to set the first one.', W / 2, H / 2, 22, COLORS.dim);
@@ -242,9 +242,9 @@ function drawBoard() {
     const y = 134 + i * 34;
     text(ctx, `${i + 1}.`, 92, y, 20, COLORS.dim, 'right');
     text(ctx, row.name, 110, y, 20, COLORS.text, 'left');
-    text(ctx, row.id, 300, y, 18, COLORS.dim, 'left');
+    text(ctx, row.id, 260, y, 18, COLORS.dim, 'left');
     GAMES.forEach((game, g) => text(ctx, String(row.best[game.id] ?? '-'), columns[g][1], y, 20, COLORS.text, 'right'));
-    text(ctx, String(row.total), columns[3][1], y, 22, COLORS.accent, 'right');
+    text(ctx, String(row.total), columns[GAMES.length][1], y, 22, COLORS.accent, 'right');
   });
   text(ctx, 'Each game is worth up to 1000.  Select, Back or the ESP32 button: main menu', W / 2, H - 22, 16, COLORS.dim);
 }

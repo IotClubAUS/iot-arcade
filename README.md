@@ -1,12 +1,13 @@
 # iot-arcade
 
-A browser arcade for the IoT Club: three games, a main menu and one shared leaderboard.
+A browser arcade for the IoT Club: four games, a main menu and one shared leaderboard.
 
 | Game | What it is | ESP32 joystick and gyro |
 |---|---|---|
 | Quickdraw | Reaction duel, lowest average wins | press on DRAW |
 | Capy Hop | Hop a capybara between the reeds | press to hop |
 | [Nova Squadron](nova/) | Twin-stick space shooter with boss waves | stick or tilt to fly, click or flick for ion pulse; guns auto-aim |
+| Capy Chomp | Pac-Man in the swamp: a capybara eats grass while four crocodiles hunt it | push the stick or tilt to steer (a button-only ESP32 turns right on each click) |
 
 Wiring, upload steps and troubleshooting: **[ESP32_SETUP.md](ESP32_SETUP.md)**.
 
@@ -41,13 +42,14 @@ In the repository: **Settings > Pages > Deploy from a branch > `main`, `/ (root)
 
 ## Scoring and leaderboard
 
-Every game is worth up to 1000 points, and one table adds each player's best in all three (max 3000).
+Every game is worth up to 1000 points, and one table adds each player's best in all four (max 4000).
 
 | Game | Points | 1000 points at |
 |---|---|---|
 | Quickdraw | (650 - average ms) x 2 | 150 ms or faster |
 | Capy Hop | reeds passed x 40 | 25 reeds |
 | Nova Squadron | score / 10 | 10,000 |
+| Capy Chomp | score / 5 | 5,000 |
 
 The rules are at the top of [js/scores.js](js/scores.js). Scores are saved in the browser, so each computer has its own table. A shared online one would need a database service.
 
