@@ -729,7 +729,25 @@ const capyChomp = (() => {
       const moving = player.dx || player.dy;
       const open = phase === 'dying' || (moving && Math.floor(anim * 9) % 2 === 0);
       const rows = CHOMP_ART.capy(open, moving && Math.floor(anim * 8) % 2 === 0);
-      if (phase !== 'dying') return spr(ctx, rows, cx, cy, 2, PALETTE, player.fx < 0);
+      if (phase !== 'dying' && fright <= 0) return spr(ctx, rows, cx, cy, 2, PALETTE, player.fx < 0);
+      if (phase !== 'dying') {
+        // powered up: bigger, ringed by a blocky yellow outline that blinks, and blinks faster as the power runs out
+        const px = 3, w = rows[0].length, flip = player.fx < 0;
+        const left = Math.round(cx - (w * px) / 2), top = Math.round(cy - (rows.length * px) / 2);
+        const solid = (r, c) => r >= 0 && r < rows.length && c >= 0 && c < w && rows[r][flip ? w - 1 - c : c] !== '.';
+        const beat = Math.floor(anim * (fright < 1.8 ? 12 : 6)) % 2 === 0;
+        if (!fright || fright >= 1.8 || beat) {
+          ctx.fillStyle = beat || calm ? '#ffd23f' : '#fff0a0';
+          for (let r = -2; r < rows.length + 2; r++) {
+            for (let c = -2; c < w + 2; c++) {
+              if (solid(r, c)) continue;
+              if (solid(r + 1, c) || solid(r - 1, c) || solid(r, c + 1) || solid(r, c - 1)) ctx.fillRect(left + c * px, top + r * px, px, px);
+            }
+          }
+        }
+        spr(ctx, rows, cx, cy, px, PALETTE, flip);
+        return;
+      }
       const k = 1 - timer / 1.5;
       ctx.save();
       ctx.translate(cx, cy);
