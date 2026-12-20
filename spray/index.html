@@ -1,0 +1,2880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AUS IoT Club — BOOT-Button BLE Digital Spray Wall</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --surface: #0e141d;
+      --surface-2: #141c28;
+      --text: #e9f0f6;
+      --muted: #9fb0c0;
+      --accent: #4de6e0;
+      --ember: #ff7a45;
+      --danger: #ff4d6d;
+      --border: #1f2a38;
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+      transition: background 0.25s ease;
+    }
+
+    #stage.theme-dark {
+      background-color: #070b12;
+      background-image:
+        linear-gradient(rgba(77, 230, 224, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(77, 230, 224, 0.08) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+
+    #stage.theme-lilac {
+      background: linear-gradient(135deg, #a78bfa 0%, #9b8df2 50%, #8fa8f8 100%);
+    }
+
+    #stage.theme-concrete {
+      background: radial-gradient(circle at 50% 35%, #f1f2f6 0%, #dfe4ea 65%, #ced6e0 100%);
+    }
+
+    #paintCanvas, #fxCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #fxCanvas { pointer-events: none; }
+
+    #wallHeader {
+      position: fixed;
+      top: 18px;
+      left: 148px;
+      pointer-events: none;
+      font-size: clamp(22px, 3vw, 42px);
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      opacity: 0.24;
+      color: var(--accent);
+      z-index: 2;
+    }
+    #stage.theme-lilac #wallHeader,
+    #stage.theme-concrete #wallHeader {
+      color: #070b12;
+      opacity: 0.2;
+    }
+
+    /* Left Brush Rail */
+    #brushRail {
+      position: fixed;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 10;
+      background: rgba(7, 11, 18, 0.65);
+      backdrop-filter: blur(8px);
+      padding: 10px 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .brush-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: rgba(255, 255, 255, 0.8);
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-align: left;
+      padding: 8px 12px;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .brush-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+    .brush-btn.active {
+      color: #041014;
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    /* Bottom Color Palette */
+    #paletteBar {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      background: rgba(7, 11, 18, 0.68);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      z-index: 10;
+    }
+
+    .swatch {
+      width: 38px;
+      height: 38px;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.1s ease;
+    }
+
+    .swatch:hover { transform: scale(1.08); }
+    .swatch.active { border-color: #fff; transform: scale(1.12); }
+    .swatch.active::after {
+      content: "";
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      background: #fff;
+      border: 1px solid #000;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    /* Top-Right Controls */
+    #topControls {
+      position: fixed;
+      top: 14px;
+      right: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      align-items: center;
+      max-width: calc(100vw - 32px);
+      z-index: 15;
+    }
+    #topControls a.ctrl-btn { display: inline-flex; align-items: center; text-decoration: none; }
+    #toast {
+      position: fixed;
+      top: 58px;
+      right: 16px;
+      z-index: 60;
+      display: none;
+      max-width: 340px;
+      padding: 10px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #041014;
+      background: var(--accent);
+      border-radius: 8px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+    }
+    #toast.err { background: var(--ember); color: #12070a; }
+
+    .ctrl-btn {
+      background: rgba(7, 11, 18, 0.82);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    .ctrl-btn:hover { background: rgba(20, 28, 40, 0.96); border-color: var(--accent); }
+    .ctrl-btn.primary { background: var(--accent); color: #041014; border-color: var(--accent); }
+    .ctrl-btn.ember { background: var(--ember); color: #12070a; border-color: var(--ember); }
+    .ctrl-btn.ble { background: #3b82f6; color: #fff; border-color: #3b82f6; }
+    .ctrl-btn.ble.connected { background: #22c55e; color: #052e16; border-color: #22c55e; }
+
+    /* Setup Drawer */
+    #drawer {
+      position: fixed;
+      top: 58px;
+      right: 16px;
+      width: 325px;
+      max-height: calc(100vh - 140px);
+      overflow-y: auto;
+      background: rgba(7, 11, 18, 0.93);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      padding: 14px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 13px;
+    }
+
+    #drawer.hidden { display: none; }
+
+    .drawer-section {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .drawer-section:first-child { border-top: none; padding-top: 0; }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    label { color: var(--muted); font-size: 12px; }
+
+    select, input[type="range"] {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 4px 6px;
+      font-size: 12px;
+    }
+
+    input[type="range"] {
+      padding: 0;
+      width: 138px;
+      accent-color: var(--accent);
+    }
+
+    #camPreviewWrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #000;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    #camCanvas { width: 100%; height: 100%; display: block; }
+
+    .status-line {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .status-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .status-pill.ok { color: #041014; background: var(--accent); border-color: var(--accent); }
+    .status-pill.warn { color: #12070a; background: var(--ember); border-color: var(--ember); }
+    .status-pill.live { color: #fff; background: var(--danger); border-color: var(--danger); }
+
+    /* Calibration Overlay */
+    #calibOverlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 11, 18, 0.74);
+      z-index: 30;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 12px;
+      text-align: center;
+    }
+    #calibOverlay.active { display: flex; }
+
+    .calib-target {
+      position: fixed;
+      width: 44px;
+      height: 44px;
+      border: 3px solid var(--ember);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 0 6px rgba(255, 122, 69, 0.25);
+      pointer-events: none;
+    }
+
+    #hintBar {
+      position: fixed;
+      left: 16px;
+      bottom: 18px;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.88);
+      background: rgba(7, 11, 18, 0.7);
+      padding: 6px 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    #circleHud {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: none;
+      max-width: calc(100vw - 32px);
+      padding: 9px 16px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #fff;
+      background: rgba(7, 11, 18, 0.92);
+      border: 1px solid var(--accent);
+      border-radius: 999px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+    }
+    #circleResult, #gameModal {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 40;
+      display: none;
+      min-width: 300px;
+      max-width: 90vw;
+      padding: 20px 24px;
+      text-align: center;
+      color: #fff;
+      background: rgba(9, 14, 24, 0.96);
+      border: 1px solid var(--accent);
+      border-radius: 14px;
+      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.6);
+    }
+    #circleResultTitle, #gameModalTitle { font-size: 13px; letter-spacing: 0.14em; color: var(--accent); font-weight: 800; }
+    #circleResultScore, #gameModalScore { font-size: 64px; line-height: 1.1; font-weight: 800; margin: 6px 0 4px; }
+    #circleResultDetail, #gameModalDetail { font-size: 12px; color: rgba(255,255,255,0.78); line-height: 1.5; margin-bottom: 14px; }
+    #circleResult .circle-actions, #gameModal .circle-actions { display: flex; gap: 8px; justify-content: center; }
+
+    /* Mode handling: drawing chrome only appears in Spray Wall mode */
+    body.mode-game #brushRail,
+    body.mode-game #paletteBar,
+    body.mode-game #hintBar,
+    body.mode-game #wallHeader { display: none !important; }
+    body.mode-game .draw-only { display: none !important; }
+    #btnSprayMode.active-mode { background: var(--accent); color: #041014; border-color: var(--accent); }
+
+    /* Leaderboard modal */
+    #leaderboardModal {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 45;
+      display: none;
+      width: min(460px, 92vw);
+      max-height: min(78vh, 640px);
+      overflow: hidden;
+      color: #fff;
+      background: rgba(9, 14, 24, 0.97);
+      border: 1px solid var(--accent);
+      border-radius: 14px;
+      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.65);
+    }
+    #leaderboardModal.open { display: flex; flex-direction: column; }
+    .lb-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 10px; }
+    .lb-head h2 { margin: 0; font-size: 13px; letter-spacing: 0.14em; color: var(--accent); }
+    .lb-tabs { display: flex; gap: 6px; padding: 0 18px 12px; }
+    .lb-tabs button { flex: 1; padding: 7px 8px; font-size: 11px; }
+    .lb-tabs button.active { background: var(--accent); color: #041014; border-color: var(--accent); }
+    #leaderboardList { overflow-y: auto; padding: 0 18px 16px; font-size: 13px; }
+    .lb-row { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .lb-row .lb-rank { color: var(--muted, rgba(255,255,255,0.5)); font-variant-numeric: tabular-nums; }
+    .lb-row .lb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+    .lb-row .lb-name small { display: block; font-weight: 500; font-size: 10px; color: rgba(255,255,255,0.5); }
+    .lb-row .lb-score { font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .lb-empty { padding: 22px 0; text-align: center; color: rgba(255,255,255,0.55); }
+    .lb-note { padding: 8px 18px 14px; font-size: 11px; color: rgba(255,255,255,0.45); }
+
+    @media (max-width: 720px) {
+      #hintBar { display: none; }
+      #wallHeader { left: 120px; }
+    }
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style id="retro-theme">
+    :root {
+      --bg: #04060d;
+      --surface: #0a1020;
+      --surface-2: #101a30;
+      --text: #e6ecff;
+      --muted: #8d9ac0;
+      --accent: #ffb238;
+      --ember: #4fe3ff;
+      --danger: #ff4d5e;
+      --border: #2a3a5f;
+    }
+    body { font-family: Rajdhani, system-ui, sans-serif; background: #04060d; }
+    #stage.theme-dark {
+      background-color: #04060d;
+      background-image:
+        radial-gradient(700px 420px at 82% 8%, rgba(17, 60, 120, 0.35), transparent 65%),
+        radial-gradient(620px 420px at 12% 92%, rgba(110, 40, 120, 0.22), transparent 65%),
+        linear-gradient(rgba(79, 227, 255, 0.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(79, 227, 255, 0.055) 1px, transparent 1px);
+      background-size: auto, auto, 48px 48px, 48px 48px;
+    }
+    #wallHeader {
+      font-family: Orbitron, monospace;
+      font-weight: 900;
+      color: var(--accent);
+      opacity: 0.34;
+      letter-spacing: 0.14em;
+      text-shadow: 0 0 22px rgba(255, 178, 56, 0.45);
+    }
+    #stage.theme-lilac #wallHeader, #stage.theme-concrete #wallHeader { color: #04060d; text-shadow: none; opacity: 0.25; }
+
+    /* Buttons: arcade cabinet chrome */
+    .ctrl-btn, .brush-btn {
+      font-family: Orbitron, monospace;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(10, 16, 32, 0.88);
+      color: var(--text);
+      transition: background 0.12s, border-color 0.12s, color 0.12s, box-shadow 0.12s, transform 0.08s;
+    }
+    .ctrl-btn { font-size: 11px; padding: 9px 13px; }
+    .ctrl-btn:hover, .brush-btn:hover {
+      background: rgba(255, 178, 56, 0.1);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .ctrl-btn:active { transform: translateY(1px); }
+    .ctrl-btn.primary { background: var(--accent); color: #1a1000; border-color: var(--accent); }
+    .ctrl-btn.primary:hover { background: #ffc35e; color: #1a1000; }
+    .ctrl-btn.ember { background: rgba(79, 227, 255, 0.06); color: var(--ember); border-color: rgba(79, 227, 255, 0.45); }
+    .ctrl-btn.ember:hover { background: rgba(79, 227, 255, 0.16); border-color: var(--ember); color: #b9f6ff; box-shadow: 0 0 16px rgba(79, 227, 255, 0.25); }
+    .ctrl-btn.ble { background: rgba(79, 227, 255, 0.08); color: var(--ember); border-color: rgba(79, 227, 255, 0.5); }
+    .ctrl-btn.ble.connected { background: #7dffb0; color: #04140a; border-color: #7dffb0; }
+    #btnSprayMode.active-mode { background: var(--accent); color: #1a1000; border-color: var(--accent); box-shadow: 0 0 18px rgba(255, 178, 56, 0.35); }
+    #btnPilot {
+      color: var(--ember);
+      border-color: rgba(79, 227, 255, 0.4);
+      max-width: 250px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #btnPilot:hover { color: #b9f6ff; border-color: var(--ember); }
+
+    /* Panels */
+    #brushRail, #paletteBar, #hintBar, #drawer {
+      background: rgba(10, 16, 32, 0.88);
+      border: 1px solid rgba(120, 170, 255, 0.2);
+      border-radius: 12px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+    }
+    #brushRail { border-radius: 12px; }
+    .brush-btn { border-radius: 6px; font-size: 11px; padding: 9px 12px; border-color: transparent; background: transparent; color: var(--text); }
+    .brush-btn.active { background: var(--accent); color: #1a1000; border-color: var(--accent); box-shadow: 0 0 14px rgba(255, 178, 56, 0.35); }
+    .swatch { border-radius: 6px; }
+    #paletteBar { border-radius: 12px; }
+    #hintBar { font-family: Rajdhani, sans-serif; font-size: 13px; font-weight: 600; color: var(--text); }
+    #hintBar b { font-family: Orbitron, monospace; font-size: 10px; color: var(--accent); }
+    .status-pill {
+      font-family: Orbitron, monospace;
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      border-radius: 999px;
+      padding: 4px 9px;
+    }
+    .status-pill.ok { background: var(--accent); color: #1a1000; border-color: var(--accent); }
+    .status-pill.warn { background: rgba(255, 178, 56, 0.12); color: var(--accent); border-color: rgba(255, 178, 56, 0.4); }
+    .status-pill.live { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+    /* Drawer */
+    #drawer { color: var(--text); font-family: Rajdhani, sans-serif; font-size: 14px; }
+    .section-title { font-family: Orbitron, monospace; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ember); font-weight: 700; }
+    .drawer-section { border-top-color: rgba(120, 170, 255, 0.16); }
+    .status-line { color: var(--muted); font-size: 13px; line-height: 1.45; }
+    #drawer input[type="range"] { accent-color: var(--accent); }
+    #drawer select {
+      background: #04060d;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-family: Rajdhani, sans-serif;
+      font-weight: 600;
+    }
+    #drawer code { color: var(--accent); }
+
+    /* Game HUD + modals */
+    #circleHud {
+      font-family: Orbitron, monospace;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text);
+      background: rgba(10, 16, 32, 0.94);
+      border: 1px solid rgba(255, 178, 56, 0.55);
+      border-radius: 10px;
+      padding: 10px 16px;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55), 0 0 20px rgba(255, 178, 56, 0.12);
+    }
+    #gameModal, #leaderboardModal, #pilotModal .pilot-card {
+      color: var(--text);
+      background: rgba(10, 16, 32, 0.97);
+      border: 1px solid rgba(120, 170, 255, 0.28);
+      border-radius: 14px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(79, 227, 255, 0.08);
+    }
+    #gameModalTitle, #leaderboardModal .lb-head h2, #pilotModal h2 {
+      font-family: Orbitron, monospace;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: var(--ember);
+      font-size: 12px;
+    }
+    #gameModalScore {
+      font-family: Orbitron, monospace;
+      font-weight: 900;
+      font-size: 58px;
+      letter-spacing: 0.02em;
+      text-shadow: 0 0 26px rgba(255, 178, 56, 0.35);
+    }
+    #gameModalDetail { font-family: Rajdhani, sans-serif; font-size: 15px; color: var(--muted); }
+    #gameModalDetail b { color: var(--text); }
+    #gameModal .ctrl-btn { min-height: 40px; padding: 0 18px; }
+    .lb-head { border-bottom: 1px solid rgba(120, 170, 255, 0.14); padding-bottom: 12px; }
+    .lb-tabs { padding-top: 12px; flex-wrap: wrap; }
+    .lb-tabs button { font-family: Orbitron, monospace; font-size: 10px; padding: 8px 6px; min-width: 72px; }
+    .lb-tabs button.active { background: var(--accent); color: #1a1000; border-color: var(--accent); box-shadow: 0 0 14px rgba(255, 178, 56, 0.3); }
+    #leaderboardList { font-family: Rajdhani, sans-serif; font-size: 16px; }
+    .lb-row { border-bottom-color: rgba(120, 170, 255, 0.12); padding: 8px 6px; border-radius: 6px; }
+    .lb-row:nth-child(odd) { background: rgba(255, 255, 255, 0.025); }
+    .lb-row .lb-rank { font-family: Orbitron, monospace; font-size: 11px; color: var(--muted); }
+    .lb-row:nth-child(1) .lb-rank { color: #ffd76a; }
+    .lb-row:nth-child(2) .lb-rank { color: #d6e2ff; }
+    .lb-row:nth-child(3) .lb-rank { color: #ffaa77; }
+    .lb-row .lb-name { font-weight: 700; }
+    .lb-row .lb-name small { color: var(--muted); font-weight: 500; font-size: 12px; }
+    .lb-row .lb-score { font-family: Orbitron, monospace; font-weight: 700; color: var(--accent); font-size: 15px; }
+    .lb-row.me { background: rgba(79, 227, 255, 0.12); outline: 1px solid rgba(79, 227, 255, 0.4); }
+    .lb-empty, .lb-note { font-family: Rajdhani, sans-serif; color: var(--muted); }
+    .lb-note { border-top: 1px solid rgba(120, 170, 255, 0.12); }
+    .lb-note code { color: var(--ember); }
+
+    #toast {
+      font-family: Orbitron, monospace;
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      background: var(--accent);
+      color: #1a1000;
+      border-radius: 8px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(255, 178, 56, 0.3);
+    }
+    #toast.err { background: var(--danger); color: #fff; }
+    #calibOverlay { background: rgba(4, 6, 13, 0.8); }
+
+    /* Pilot check-in modal */
+    #pilotModal {
+      position: fixed;
+      inset: 0;
+      z-index: 55;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(4, 6, 13, 0.78);
+      backdrop-filter: blur(6px);
+    }
+    #pilotModal.open { display: flex; }
+    #pilotModal .pilot-card { width: min(440px, 94vw); padding: 24px 26px; }
+    #pilotModal h2 { margin: 0 0 8px; }
+    #pilotModal .pilot-sub { margin: 0 0 18px; color: var(--muted); font-size: 15px; line-height: 1.45; }
+    #pilotModal label { display: block; font-family: Orbitron, monospace; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ember); margin-bottom: 14px; }
+    #pilotModal input {
+      display: block;
+      width: 100%;
+      margin-top: 7px;
+      padding: 11px 12px;
+      font: 700 20px Rajdhani, sans-serif;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(140, 170, 230, 0.3);
+      border-radius: 8px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    #pilotModal input:focus { border-color: var(--ember); box-shadow: 0 0 0 3px rgba(79, 227, 255, 0.16); }
+    .pilot-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+    .pilot-actions .ctrl-btn { min-height: 40px; }
+  </style>
+</head>
+<body class="mode-spray">
+  <div id="stage" class="theme-dark">
+    <canvas id="paintCanvas"></canvas>
+    <canvas id="fxCanvas"></canvas>
+    <div id="wallHeader">AUS IoT CLUB</div>
+  </div>
+
+  <!-- Left Brush Rail -->
+  <div id="brushRail" aria-label="Brushes">
+    <button class="brush-btn active" data-brush="spray">SPRAY</button>
+    <button class="brush-btn" data-brush="airbrush">AIRBRUSH</button>
+    <button class="brush-btn" data-brush="ribbon">RIBBON</button>
+    <button class="brush-btn" data-brush="drip">DRIP</button>
+    <button class="brush-btn" data-brush="pixel">PIXEL</button>
+    <button class="brush-btn" data-brush="marker">MARKER</button>
+    <button class="brush-btn" data-brush="eraser">ERASER</button>
+  </div>
+
+  <!-- Bottom Color Palette -->
+  <div id="paletteBar" aria-label="Colors"></div>
+
+  <!-- Top-Right Controls -->
+  <div id="topControls">
+    <button class="ctrl-btn" id="btnPilot" title="Pilot check-in (shared with IoT Arcade)">Pilot: Check in</button>
+    <button class="ctrl-btn active-mode" id="btnSprayMode" title="Back to the free spray wall">Spray Wall</button>
+    <button class="ctrl-btn ember" id="btnCircleGame" title="One-try circle accuracy test">Circle</button>
+    <button class="ctrl-btn ember" id="btnPongGame" title="Play Pong with the LED / mouse and trigger">Pong</button>
+    <button class="ctrl-btn ember" id="btnWhackGame" title="Whack-a-mole with the LED / mouse and trigger">Whack</button>
+    <button class="ctrl-btn" id="btnLeaderboard" title="High scores for every mini-game">Leaderboard</button>
+    <button class="ctrl-btn draw-only" id="btnUndo" title="Undo last stroke (Ctrl+Z)">Undo</button>
+    <button class="ctrl-btn draw-only" id="btnClear" title="Clear wall">Clear</button>
+    <button class="ctrl-btn draw-only" id="btnSave" title="Download PNG">Save</button>
+    <button class="ctrl-btn primary draw-only" id="btnSaveGallery" title="Save the current wall to the event gallery">Save to Gallery</button>
+    <button class="ctrl-btn draw-only" id="btnWallTheme" title="Cycle wall background">Wall: IoT Dark</button>
+    <button class="ctrl-btn draw-only" id="btnSound" title="Toggle spray audio">Sound: ON</button>
+    <a class="ctrl-btn" id="btnGalleryLink" href="gallery.html" target="_blank" rel="noopener" title="Open the event gallery">Gallery</a>
+    <button class="ctrl-btn primary" id="btnToggleDrawer">Setup</button>
+  </div>
+
+  <!-- Setup & Tracking Drawer -->
+  <div id="drawer">
+    <!-- 1. Bluetooth Trigger -->
+    <div class="drawer-section">
+      <div class="row">
+        <span class="section-title">1. ESP32 Bluetooth (BLE)</span>
+        <span class="status-pill" id="bleStatus">Disconnected</span>
+      </div>
+      <div class="row">
+        <button class="ctrl-btn ble" id="btnBle" style="flex:1">Connect IoT-SprayCan (BLE)</button>
+      </div>
+      <div class="status-line" id="bleInfo">
+        Requires Chrome/Chromium on <code>http://localhost</code>. Hold the ESP32 <b>BOOT</b> button (or <b>SPACE</b>) to spray. Built-in LED = status.
+      </div>
+    </div>
+
+    <!-- 2. Red-LED-Only Webcam Tracking -->
+    <div class="drawer-section">
+      <div class="row">
+        <span class="section-title">2. Red-LED Tracker</span>
+        <span class="status-pill warn" id="trackStatus">Cam Off</span>
+      </div>
+
+      <div class="row">
+        <label for="inputMode">Tracking</label>
+        <select id="inputMode">
+          <option value="mouse" selected>Mouse / Touch (No red LED yet)</option>
+          <option value="red_led">Webcam: Red LED Only (needs red LED on GPIO25)</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <button class="ctrl-btn primary" id="btnStartCam" style="flex:1">Start Webcam</button>
+        <label style="white-space:nowrap"><input type="checkbox" id="chkMask" checked /> Red Mask</label>
+      </div>
+
+      <div class="row" id="camSelectRow" style="display:none">
+        <label for="camSelect">Camera</label>
+        <select id="camSelect" style="max-width:205px"></select>
+      </div>
+
+      <div id="camPreviewWrap">
+        <canvas id="camCanvas" width="320" height="240"></canvas>
+      </div>
+
+      <div class="row">
+        <label for="redMargin" title="How much redder than green & blue the LED halo must be">Red Dominance</label>
+        <input id="redMargin" type="range" min="25" max="140" value="55" />
+      </div>
+
+      <div class="row">
+        <label for="minPeakR" title="Minimum red channel brightness to ignore dull red clothes">Min LED Brightness</label>
+        <input id="minPeakR" type="range" min="120" max="250" value="195" />
+      </div>
+
+      <div class="row">
+        <label for="zoneScale" title="Smaller box = stand closer to monitor">Active Zone</label>
+        <input id="zoneScale" type="range" min="35" max="100" value="65" />
+      </div>
+
+      <div class="row">
+        <label for="parallaxComp" title="Compensate webcam above monitor">Parallax Offset</label>
+        <input id="parallaxComp" type="range" min="-40" max="40" value="12" />
+      </div>
+
+      <div class="row">
+        <label for="smoothing">Smoothing</label>
+        <input id="smoothing" type="range" min="5" max="85" value="35" />
+      </div>
+
+      <div class="row">
+        <label><input type="checkbox" id="chkMirror" checked /> Mirror</label>
+        <button class="ctrl-btn ember" id="btnCalibrate">4-Corner Calibrate</button>
+      </div>
+      <div class="row">
+        <button class="ctrl-btn" id="btnRelockLED" style="flex:1" title="Drop current track lock and acquire the LED again">Re-lock LED</button>
+      </div>
+
+      <div class="status-line" id="trackReadout">
+        Ignores white flashlights &amp; lamps — requires a pure red halo around the glowing LED. Put a tiny piece of white paper/tape over a clear red LED if it washes out white.
+      </div>
+    </div>
+
+    <!-- 3. Brush Settings -->
+    <div class="drawer-section">
+      <div class="section-title">3. Spray Size</div>
+      <div class="row">
+        <label for="baseSize">Base Size</label>
+        <input id="baseSize" type="range" min="10" max="90" value="34" />
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="chkDepthSize" checked /> Distance scales spray width</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4-Corner Calibration Overlay -->
+  <div id="calibOverlay">
+    <div style="font-size:22px;font-weight:800;color:var(--accent)">4-CORNER ZONE CALIBRATION</div>
+    <div id="calibPrompt" style="font-size:15px;max-width:440px;line-height:1.5"></div>
+    <button class="ctrl-btn" id="btnCancelCalib">Cancel</button>
+    <div class="calib-target" id="calibTarget"></div>
+  </div>
+
+  <div id="hintBar">
+    <span class="status-pill" id="nozzlePill">Nozzle: Idle</span>
+    <span>BOOT Button / <b>SPACE</b> (or mouse click) = Spray · Aim at color/brush + press to switch · <b>Ctrl+Z</b> Undo</span>
+  </div>
+
+  <div id="circleHud"></div>
+
+  <div id="gameModal">
+    <div id="gameModalTitle">GAME OVER</div>
+    <div id="gameModalScore">0</div>
+    <div id="gameModalDetail"></div>
+    <div class="circle-actions">
+      <button class="ctrl-btn primary" id="btnGameRetry">Play Again</button>
+      <button class="ctrl-btn" id="btnGameClose">Close</button>
+    </div>
+  </div>
+  <div id="toast"></div>
+
+  <div id="leaderboardModal" role="dialog" aria-modal="true" aria-label="Leaderboard">
+    <div class="lb-head">
+      <h2>LEADERBOARD</h2>
+      <button class="ctrl-btn" id="btnLbClose" type="button">Close</button>
+    </div>
+    <div class="lb-tabs">
+      <button class="ctrl-btn" data-lb="circle" type="button">Circle</button>
+      <button class="ctrl-btn" data-lb="whack" type="button">Whack</button>
+      <button class="ctrl-btn" data-lb="pong" type="button">Pong</button>
+      <button class="ctrl-btn" data-lb="pilots" type="button">Pilots</button>
+    </div>
+    <div id="leaderboardList"></div>
+    <div class="lb-note">Points use the same 0–1000 arcade scale as Quickdraw, Capy Hop and Nova. <b>Pilots</b> shows your combined arcade high-score table (max 6000).</div>
+  </div>
+
+  <div id="pilotModal" role="dialog" aria-modal="true" aria-label="Pilot check-in">
+    <div class="pilot-card">
+      <h2>PILOT CHECK-IN</h2>
+      <p class="pilot-sub">Same pilot name and ID as the IoT Arcade. Spray scores go into the same high-score table and leaderboard.</p>
+      <label>Pilot name<input id="pilotName" maxlength="16" spellcheck="false" autocomplete="off" /></label>
+      <label>ID number<input id="pilotId" maxlength="16" spellcheck="false" autocomplete="off" placeholder="e.g. b00098765" /></label>
+      <div class="pilot-actions">
+        <button class="ctrl-btn primary" id="btnPilotSave" type="button">Save Pilot</button>
+        <button class="ctrl-btn" id="btnPilotGuest" type="button">Continue As Guest</button>
+        <button class="ctrl-btn" id="btnPilotCancel" type="button">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <video id="hiddenVideo" playsinline autoplay muted style="display:none"></video>
+
+  <script>
+    // =========================================================================
+    // 1. Constants & State
+    // =========================================================================
+    const BLE_SERVICE_UUID = "4fafc201-1fb5-459e-8fcc-c5c9c331914b";
+    const BLE_TRIGGER_UUID = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
+
+    const COLORS = [
+      "#4de6e0", "#ff7a45", "#ef4444", "#facc15",
+      "#22c55e", "#2563eb", "#8b5cf6", "#ec4899",
+      "#ffffff", "#111827"
+    ];
+
+    const WALL_THEMES = [
+      { cls: "theme-dark", label: "Wall: IoT Dark" },
+      { cls: "theme-lilac", label: "Wall: Lilac" },
+      { cls: "theme-concrete", label: "Wall: Concrete" }
+    ];
+
+    const stage = document.getElementById("stage");
+    const paintCanvas = document.getElementById("paintCanvas");
+    const fxCanvas = document.getElementById("fxCanvas");
+    const pCtx = paintCanvas.getContext("2d", { willReadFrequently: true });
+    const fxCtx = fxCanvas.getContext("2d");
+
+    const state = {
+      brush: "spray",
+      color: "#4de6e0",
+      wallThemeIdx: 0,
+      soundOn: true,
+      baseSize: 34,
+      depthScalesSize: true,
+
+      // Input / tracking
+      inputMode: "mouse", // mouse by default (no external red LED in simple build) | red_led
+      cursorX: window.innerWidth / 2,
+      cursorY: window.innerHeight / 2,
+      lastDrawX: null,
+      lastDrawY: null,
+      depthFactor: 1.0,
+      detected: false,
+
+      // Trigger sources
+      mouseDown: false,
+      spaceDown: false,
+      bleSpray: false,
+      wasSpraying: false,
+      uiClickLock: false,
+
+      // Red LED detector params
+      camRunning: false,
+      showMask: true,
+      redMargin: 55,        // R - max(G, B) required for red halo pixel
+      minPeakR: 195,        // minimum peak red intensity (rejects dull red shirts)
+      zoneScale: 0.65,
+      parallaxComp: 12,
+      smoothing: 0.35,
+      mirror: true,
+      rawCamX: 0.5,
+      rawCamY: 0.5,
+      calibStep: -1,
+      calibBounds: null,
+
+      // Temporal LED lock (cam-space pixels, 320x240)
+      lockX: null,
+      lockY: null,
+      lockVX: 0,
+      lockVY: 0,
+      lockMissFrames: 0,
+
+      history: [],
+      drips: []
+    };
+
+    function isSpraying() {
+      return state.bleSpray || state.spaceDown || state.mouseDown;
+    }
+
+    function resizeCanvases() {
+      const prev = paintCanvas.width > 0
+        ? pCtx.getImageData(0, 0, paintCanvas.width, paintCanvas.height)
+        : null;
+      paintCanvas.width = window.innerWidth;
+      paintCanvas.height = window.innerHeight;
+      fxCanvas.width = window.innerWidth;
+      fxCanvas.height = window.innerHeight;
+      if (prev) pCtx.putImageData(prev, 0, 0);
+    }
+    window.addEventListener("resize", resizeCanvases);
+    resizeCanvases();
+
+    function pushUndo() {
+      if (state.history.length >= 20) state.history.shift();
+      state.history.push(pCtx.getImageData(0, 0, paintCanvas.width, paintCanvas.height));
+    }
+
+    function undo() {
+      if (!state.history.length) return;
+      pCtx.putImageData(state.history.pop(), 0, 0);
+    }
+
+    function clearWall() {
+      pushUndo();
+      pCtx.clearRect(0, 0, paintCanvas.width, paintCanvas.height);
+      state.drips = [];
+      playRattleSound();
+    }
+
+    // =========================================================================
+    // 2. Synthesized Spray Can Audio (Web Audio API)
+    // =========================================================================
+    let audioCtx = null;
+    let sprayGain = null;
+    let sprayFilter = null;
+
+    function ensureAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+
+      const bufferSize = audioCtx.sampleRate * 2;
+      const noiseBuf = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = noiseBuf;
+      noise.loop = true;
+
+      sprayFilter = audioCtx.createBiquadFilter();
+      sprayFilter.type = "bandpass";
+      sprayFilter.frequency.value = 3400;
+      sprayFilter.Q.value = 0.7;
+
+      sprayGain = audioCtx.createGain();
+      sprayGain.gain.value = 0;
+
+      noise.connect(sprayFilter);
+      sprayFilter.connect(sprayGain);
+      sprayGain.connect(audioCtx.destination);
+      noise.start();
+    }
+
+    function updateSprayAudio(active) {
+      if (!state.soundOn) {
+        if (sprayGain && audioCtx) sprayGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.03);
+        return;
+      }
+      if (active) ensureAudio();
+      if (!sprayGain || !audioCtx) return;
+      const targetVol = active ? (state.brush === "marker" || state.brush === "pixel" ? 0.03 : 0.14) : 0;
+      sprayGain.gain.setTargetAtTime(targetVol, audioCtx.currentTime, 0.025);
+      if (sprayFilter) {
+        const freq = 2600 + (2.0 - Math.min(state.depthFactor, 2.0)) * 1200;
+        sprayFilter.frequency.setTargetAtTime(freq, audioCtx.currentTime, 0.05);
+      }
+    }
+
+    function playRattleSound() {
+      if (!state.soundOn) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      for (let k = 0; k < 3; k++) {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(1100 + k * 240, now + k * 0.075);
+        g.gain.setValueAtTime(0.11, now + k * 0.075);
+        g.gain.exponentialRampToValueAtTime(0.001, now + k * 0.075 + 0.05);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(now + k * 0.075);
+        osc.stop(now + k * 0.075 + 0.055);
+      }
+    }
+
+    // =========================================================================
+    // 3. UI Controls & Focus-Safe Input Handling
+    // =========================================================================
+    const paletteBar = document.getElementById("paletteBar");
+    COLORS.forEach((hex) => {
+      const btn = document.createElement("button");
+      btn.className = "swatch" + (hex === state.color ? " active" : "");
+      btn.style.background = hex;
+      btn.dataset.color = hex;
+      btn.title = hex;
+      btn.addEventListener("click", () => selectColor(hex));
+      paletteBar.appendChild(btn);
+    });
+
+    function selectColor(hex) {
+      state.color = hex;
+      document.querySelectorAll(".swatch").forEach((el) => {
+        el.classList.toggle("active", el.dataset.color === hex);
+      });
+      if (state.brush === "eraser") selectBrush("spray");
+    }
+
+    function selectBrush(name) {
+      state.brush = name;
+      document.querySelectorAll(".brush-btn").forEach((el) => {
+        el.classList.toggle("active", el.dataset.brush === name);
+      });
+    }
+
+    document.querySelectorAll(".brush-btn").forEach((btn) => {
+      btn.addEventListener("click", () => selectBrush(btn.dataset.brush));
+    });
+
+    document.getElementById("btnWallTheme").addEventListener("click", (e) => {
+      state.wallThemeIdx = (state.wallThemeIdx + 1) % WALL_THEMES.length;
+      const t = WALL_THEMES[state.wallThemeIdx];
+      stage.className = t.cls;
+      e.target.textContent = t.label;
+    });
+
+    document.getElementById("btnSound").addEventListener("click", (e) => {
+      state.soundOn = !state.soundOn;
+      e.target.textContent = state.soundOn ? "Sound: ON" : "Sound: OFF";
+      if (!state.soundOn) updateSprayAudio(false);
+    });
+
+    document.getElementById("btnUndo").addEventListener("click", undo);
+    document.getElementById("btnClear").addEventListener("click", clearWall);
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
+    function showToast(msg, isErr) {
+      toastEl.textContent = msg;
+      toastEl.className = isErr ? "err" : "";
+      toastEl.style.display = "block";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastEl.style.display = "none"; }, 3800);
+    }
+
+    function exportWallDataURL() {
+      const out = document.createElement("canvas");
+      out.width = paintCanvas.width;
+      out.height = paintCanvas.height;
+      const ctx = out.getContext("2d");
+      const bg = getComputedStyle(stage).backgroundColor;
+      let fill = bg;
+      if (!bg || bg === "rgba(0, 0, 0, 0)" || bg === "transparent") {
+        fill = state.wallThemeIdx === 1 ? "#9b8df2" : state.wallThemeIdx === 2 ? "#dfe4ea" : "#070b12";
+      }
+      ctx.fillStyle = fill;
+      ctx.fillRect(0, 0, out.width, out.height);
+      ctx.drawImage(paintCanvas, 0, 0);
+      return out.toDataURL("image/png");
+    }
+
+    document.getElementById("btnSave").addEventListener("click", () => {
+      const a = document.createElement("a");
+      a.download = "aus-iot-spray-wall.png";
+      a.href = exportWallDataURL();
+      a.click();
+    });
+
+    document.getElementById("btnSaveGallery").addEventListener("click", async (e) => {
+      e.target.blur();
+      const rawTitle = window.prompt("Name or handle for the gallery (optional):", "");
+      if (rawTitle === null) return;
+      const title = rawTitle.trim();
+      showToast("Saving to gallery...");
+      try {
+        const res = await fetch("/api/gallery", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: title || "Guest", image: exportWallDataURL() })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+        showToast("Saved to gallery as " + (data.title || title || "Guest") + "!");
+      } catch (err) {
+        showToast("Gallery save failed: " + err.message + " — start the site with server.py (not python -m http.server).", true);
+      }
+    });
+
+    const drawer = document.getElementById("drawer");
+    document.getElementById("btnToggleDrawer").addEventListener("click", () => {
+      drawer.classList.toggle("hidden");
+    });
+
+    document.getElementById("inputMode").addEventListener("change", (e) => {
+      state.inputMode = e.target.value;
+      e.target.blur();
+      resetLedLock();
+      updateTrackStatus();
+    });
+    document.getElementById("btnRelockLED").addEventListener("click", (e) => {
+      e.target.blur();
+      resetLedLock();
+      trackReadout.textContent = "Lock dropped - re-acquiring LED-like blob (compact, bright, white-hot core preferred)...";
+      updateTrackStatus();
+    });
+    document.getElementById("chkMask").addEventListener("change", (e) => state.showMask = e.target.checked);
+    document.getElementById("redMargin").addEventListener("input", (e) => state.redMargin = +e.target.value);
+    document.getElementById("minPeakR").addEventListener("input", (e) => state.minPeakR = +e.target.value);
+    document.getElementById("zoneScale").addEventListener("input", (e) => state.zoneScale = +e.target.value / 100);
+    document.getElementById("parallaxComp").addEventListener("input", (e) => state.parallaxComp = +e.target.value);
+    document.getElementById("smoothing").addEventListener("input", (e) => state.smoothing = +e.target.value / 100);
+    document.getElementById("chkMirror").addEventListener("change", (e) => state.mirror = e.target.checked);
+    document.getElementById("baseSize").addEventListener("input", (e) => state.baseSize = +e.target.value);
+    document.getElementById("chkDepthSize").addEventListener("change", (e) => state.depthScalesSize = e.target.checked);
+
+    // Prevent any button from keeping focus so SPACE never triggers Clear/Undo on release
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (btn) btn.blur();
+    });
+
+    function tryHitUI(x, y) {
+      const el = document.elementFromPoint(x, y);
+      if (!el) return false;
+      const brushBtn = el.closest(".brush-btn");
+      if (brushBtn) {
+        selectBrush(brushBtn.dataset.brush);
+        return true;
+      }
+      const swatch = el.closest(".swatch");
+      if (swatch) {
+        selectColor(swatch.dataset.color);
+        return true;
+      }
+      if (el.closest("#drawer") || el.closest("#topControls")) return true;
+      return false;
+    }
+
+    paintCanvas.addEventListener("pointerdown", (e) => {
+      if (state.inputMode === "mouse") {
+        state.cursorX = e.clientX;
+        state.cursorY = e.clientY;
+        state.mouseDown = true;
+      }
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (state.inputMode === "mouse") {
+        state.cursorX = e.clientX;
+        state.cursorY = e.clientY;
+      }
+    });
+    window.addEventListener("pointerup", () => { state.mouseDown = false; });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (!e.repeat) {
+          if (document.activeElement && document.activeElement.tagName === "BUTTON") {
+            document.activeElement.blur();
+          }
+          if (state.calibStep >= 0) {
+            recordCalibPoint();
+            return;
+          }
+          state.spaceDown = true;
+        }
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        undo();
+      }
+    }, true);
+
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "Space") {
+        e.preventDefault();
+        state.spaceDown = false;
+      }
+    }, true);
+
+    window.addEventListener("blur", () => {
+      state.spaceDown = false;
+      state.mouseDown = false;
+    });
+
+    // =========================================================================
+    // 4. Web Bluetooth (BLE) Client for ESP32 IoT-SprayCan
+    // =========================================================================
+    const btnBle = document.getElementById("btnBle");
+    const bleStatusEl = document.getElementById("bleStatus");
+    const bleInfoEl = document.getElementById("bleInfo");
+    let bleDevice = null;
+    let bleChar = null;
+
+    btnBle.addEventListener("click", async () => {
+      // Unlock Web Audio on this user gesture so BLE presses make spray sound immediately
+      ensureAudio();
+
+      if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+        bleDevice.gatt.disconnect();
+        return;
+      }
+
+      if (!("bluetooth" in navigator)) {
+        bleStatusEl.textContent = "Unsupported";
+        bleStatusEl.className = "status-pill warn";
+        bleInfoEl.innerHTML =
+          "Web Bluetooth requires <b>Chrome/Chromium/Edge</b> on <code>http://localhost</code> (on Linux, enable <code>chrome://flags/#enable-experimental-web-platform-features</code>).";
+        return;
+      }
+
+      try {
+        bleStatusEl.textContent = "Scanning...";
+        bleStatusEl.className = "status-pill warn";
+
+        bleDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ services: [BLE_SERVICE_UUID] }]
+        });
+
+        bleDevice.addEventListener("gattserverdisconnected", () => {
+          state.bleSpray = false;
+          bleStatusEl.textContent = "Disconnected";
+          bleStatusEl.className = "status-pill warn";
+          btnBle.textContent = "Connect IoT-SprayCan (BLE)";
+          btnBle.classList.remove("connected");
+          bleInfoEl.textContent = "ESP32 disconnected. Built-in LED will blink until reconnected.";
+        });
+
+        bleStatusEl.textContent = "Connecting...";
+        const server = await bleDevice.gatt.connect();
+        const service = await server.getPrimaryService(BLE_SERVICE_UUID);
+        bleChar = await service.getCharacteristic(BLE_TRIGGER_UUID);
+
+        bleChar.addEventListener("characteristicvaluechanged", (event) => {
+          const dv = event.target.value;
+          if (!dv || dv.byteLength < 1) return;
+          const byte = dv.getUint8(0);
+          // Accept ASCII '1' (49) or raw 1
+          const pressed = (byte === 49 || byte === 1);
+          if (pressed && state.calibStep >= 0) {
+            recordCalibPoint();
+          } else {
+            state.bleSpray = pressed;
+          }
+        });
+
+        await bleChar.startNotifications();
+
+        bleStatusEl.textContent = "Connected";
+        bleStatusEl.className = "status-pill ok";
+        btnBle.textContent = "Disconnect (" + (bleDevice.name || "ESP32") + ")";
+        btnBle.classList.add("connected");
+        bleInfoEl.textContent = "BLE live! Built-in LED on the ESP32 should now be SOLID ON. Hold the BOOT button to spray (move the mouse to aim).";
+      } catch (err) {
+        bleStatusEl.textContent = "Disconnected";
+        bleStatusEl.className = "status-pill warn";
+        bleInfoEl.textContent = "BLE error: " + err.message;
+      }
+    });
+
+    // =========================================================================
+    // 5. Red-LED-Only Webcam Tracker (Halo + Saturated Core Clustering)
+    // =========================================================================
+    const video = document.getElementById("hiddenVideo");
+    const camCanvas = document.getElementById("camCanvas");
+    const camCtx = camCanvas.getContext("2d", { willReadFrequently: true });
+    const camSelectRow = document.getElementById("camSelectRow");
+    const camSelect = document.getElementById("camSelect");
+    const trackStatusEl = document.getElementById("trackStatus");
+    const trackReadout = document.getElementById("trackReadout");
+    let activeStream = null;
+
+    function updateTrackStatus() {
+      if (state.inputMode === "mouse") {
+        trackStatusEl.textContent = "Mouse";
+        trackStatusEl.className = "status-pill ok";
+      } else if (!state.camRunning) {
+        trackStatusEl.textContent = "Cam Off";
+        trackStatusEl.className = "status-pill warn";
+      } else if (state.detected) {
+        trackStatusEl.textContent = "Red LED Lock";
+        trackStatusEl.className = "status-pill ok";
+      } else {
+        trackStatusEl.textContent = "No Red LED";
+        trackStatusEl.className = "status-pill warn";
+      }
+    }
+
+    async function startCamera(deviceId) {
+      try {
+        if (activeStream) {
+          activeStream.getTracks().forEach((t) => t.stop());
+          activeStream = null;
+        }
+        const videoConstraints = deviceId
+          ? { deviceId: { exact: deviceId }, width: { ideal: 320 }, height: { ideal: 240 } }
+          : { width: { ideal: 320 }, height: { ideal: 240 }, facingMode: "user" };
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: videoConstraints,
+          audio: false
+        });
+        activeStream = stream;
+        video.srcObject = stream;
+        await video.play();
+        state.camRunning = true;
+        resetLedLock();
+        state.inputMode = "red_led";
+        document.getElementById("inputMode").value = "red_led";
+        document.getElementById("btnStartCam").textContent = "Webcam Active";
+        await populateCameraList(stream);
+        updateTrackStatus();
+      } catch (err) {
+        trackReadout.textContent = "Webcam error: " + err.message;
+      }
+    }
+
+    async function populateCameraList(stream) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const cams = devices.filter((d) => d.kind === "videoinput");
+      if (cams.length <= 1) {
+        camSelectRow.style.display = "none";
+        return;
+      }
+      const currentId = stream?.getVideoTracks()[0]?.getSettings()?.deviceId;
+      camSelect.innerHTML = "";
+      cams.forEach((cam, idx) => {
+        const opt = document.createElement("option");
+        opt.value = cam.deviceId;
+        opt.textContent = cam.label || `Camera ${idx + 1}`;
+        if (cam.deviceId === currentId) opt.selected = true;
+        camSelect.appendChild(opt);
+      });
+      camSelectRow.style.display = "flex";
+    }
+
+    document.getElementById("btnStartCam").addEventListener("click", () => {
+      startCamera(camSelect.value || undefined);
+    });
+    camSelect.addEventListener("change", () => {
+      camSelect.blur();
+      if (camSelect.value) startCamera(camSelect.value);
+    });
+
+    function getActiveCamBounds() {
+      if (state.calibBounds) return state.calibBounds;
+      const half = state.zoneScale / 2;
+      return { minX: 0.5 - half, maxX: 0.5 + half, minY: 0.5 - half, maxY: 0.5 + half };
+    }
+
+    // Reusable 32x24 coarse grid for fast cluster peak detection
+    const GRID_W = 32, GRID_H = 24;
+    const cellScores = new Float32Array(GRID_W * GRID_H);
+    const cellCounts = new Uint16Array(GRID_W * GRID_H);
+    const hoodScores = new Float32Array(GRID_W * GRID_H);
+
+    function resetLedLock() {
+      state.lockX = null;
+      state.lockY = null;
+      state.lockVX = 0;
+      state.lockVY = 0;
+      state.lockMissFrames = 0;
+      state.detected = false;
+    }
+
+    function processWebcamFrame() {
+      if (!state.camRunning || video.readyState < 2) return;
+      const W = camCanvas.width;   // 320
+      const H = camCanvas.height;  // 240
+
+      camCtx.save();
+      if (state.mirror) {
+        camCtx.translate(W, 0);
+        camCtx.scale(-1, 1);
+      }
+      camCtx.drawImage(video, 0, 0, W, H);
+      camCtx.restore();
+
+      if (state.inputMode !== "red_led") return;
+
+      const frame = camCtx.getImageData(0, 0, W, H);
+      const data = frame.data;
+
+      cellScores.fill(0);
+      cellCounts.fill(0);
+      hoodScores.fill(0);
+
+      const redMargin = state.redMargin;
+      const minHaloR = Math.max(110, state.minPeakR - 55);
+
+      // Only search inside the active zone (+ a small margin) so red objects
+      // outside the play area are ignored completely.
+      const b = getActiveCamBounds();
+      const zx0 = Math.max(0, Math.floor((b.minX - 0.06) * W)) & ~1;
+      const zx1 = Math.min(W - 1, Math.ceil((b.maxX + 0.06) * W));
+      const zy0 = Math.max(0, Math.floor((b.minY - 0.06) * H)) & ~1;
+      const zy1 = Math.min(H - 1, Math.ceil((b.maxY + 0.06) * H));
+
+      // Pass 1: Score pure-red halo pixels into a 32x24 coarse grid.
+      // Pure white lights (phone flashlight, ceiling LEDs) have R≈G≈B so redness≈0 -> ignored!
+      for (let y = zy0; y <= zy1; y += 2) {
+        const gy = Math.min(GRID_H - 1, (y / 10) | 0);
+        for (let x = zx0; x <= zx1; x += 2) {
+          const i = (y * W + x) * 4;
+          const r = data[i], g = data[i + 1], b2 = data[i + 2];
+          const maxGB = g > b2 ? g : b2;
+          const redness = r - maxGB;
+
+          if (r >= minHaloR && redness >= redMargin && r > g * 1.42 && r > b2 * 1.42) {
+            const ci = gy * GRID_W + ((x / 10) | 0);
+            cellScores[ci] += redness * (r / 255);
+            cellCounts[ci]++;
+            if (state.showMask) {
+              // Tint matched red-halo pixels vivid crimson on preview
+              data[i] = 255; data[i + 1] = 20; data[i + 2] = 60;
+            }
+          }
+        }
+      }
+
+      // 3x3 neighborhood red-halo energy per grid cell
+      for (let gy = 0; gy < GRID_H; gy++) {
+        for (let gx = 0; gx < GRID_W; gx++) {
+          let n = 0;
+          for (let dy = -1; dy <= 1; dy++) {
+            const ny = gy + dy;
+            if (ny < 0 || ny >= GRID_H) continue;
+            for (let dx = -1; dx <= 1; dx++) {
+              const nx = gx + dx;
+              if (nx < 0 || nx >= GRID_W) continue;
+              n += cellScores[ny * GRID_W + nx];
+            }
+          }
+          hoodScores[gy * GRID_W + gx] = n;
+        }
+      }
+
+      // Pick several distinct red-cluster seeds (local peaks, non-max suppressed)
+      const seeds = [];
+      for (let i = 0; i < hoodScores.length; i++) {
+        if (hoodScores[i] > 0 && cellCounts[i] > 0) seeds.push(i);
+      }
+      seeds.sort((a, b) => hoodScores[b] - hoodScores[a]);
+      const picked = [];
+      for (const idx of seeds) {
+        const gx = idx % GRID_W, gy = (idx / GRID_W) | 0;
+        let near = false;
+        for (const p of picked) {
+          if (Math.abs(p.gx - gx) <= 3 && Math.abs(p.gy - gy) <= 3) { near = true; break; }
+        }
+        if (near) continue;
+        picked.push({ gx, gy });
+        if (picked.length >= 6) break;
+      }
+
+      // Pass 2: For every seed, combine the red halo AND any overexposed
+      // bright-pink/white core inside a ±44px window. LEDs have a tiny white-hot
+      // core plus red bloom; red cloth/posters are usually a big dull red area.
+      const candidates = [];
+      for (const seed of picked) {
+        const cx0 = seed.gx * 10 + 5;
+        const cy0 = seed.gy * 10 + 5;
+        const R = 44;
+        const x0 = Math.max(0, cx0 - R), x1 = Math.min(W - 1, cx0 + R);
+        const y0 = Math.max(0, cy0 - R), y1 = Math.min(H - 1, cy0 + R);
+
+        let sumX = 0, sumY = 0, weightSum = 0;
+        let redHaloCount = 0, coreCount = 0, peakR = 0;
+        let minX = W, maxX = 0, minY = H, maxY = 0;
+
+        for (let y = y0; y <= y1; y += 2) {
+          for (let x = x0; x <= x1; x += 2) {
+            const i = (y * W + x) * 4;
+            const r = data[i], g = data[i + 1], b2 = data[i + 2];
+            const maxGB = g > b2 ? g : b2;
+            const redness = r - maxGB;
+
+            const isHalo = (r >= minHaloR && redness >= redMargin && r > g * 1.42 && r > b2 * 1.42);
+            const isCore = (r >= 235 && g >= 165 && b2 >= 140 && r >= g);
+
+            if (isHalo || isCore) {
+              if (r > peakR) peakR = r;
+              if (isHalo) redHaloCount++;
+              if (isCore) coreCount++;
+              const w = isCore ? 2.5 : (redness / 40);
+              sumX += x * w;
+              sumY += y * w;
+              weightSum += w;
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+              if (state.showMask && isCore) {
+                data[i] = 77; data[i + 1] = 230; data[i + 2] = 224;
+              }
+            }
+          }
+        }
+
+        if (weightSum > 0 && redHaloCount >= 4 && peakR >= state.minPeakR) {
+          const cx = sumX / weightSum;
+          const cy = sumY / weightSum;
+          const extent = Math.max(maxX - minX, maxY - minY);
+          // Prefer compact blobs with a white-hot core; penalise big dull red areas
+          const coreBonus = 0.3 + 1.2 * Math.min(1, coreCount / 3);
+          const compact = extent <= 46 ? 1 : Math.max(0.2, 46 / extent);
+          const ledScore = (hoodScores[seed.gy * GRID_W + seed.gx] + weightSum * 2) * coreBonus * compact;
+          candidates.push({
+            cx, cy, extent, redHaloCount, coreCount, peakR,
+            coreBonus, compact, ledScore,
+            blobW: Math.max(4, extent)
+          });
+        }
+      }
+
+      if (state.showMask) camCtx.putImageData(frame, 0, 0);
+
+      // Draw active virtual zone box
+      camCtx.strokeStyle = "rgba(77, 230, 224, 0.75)";
+      camCtx.lineWidth = 1.5;
+      camCtx.strokeRect(b.minX * W, b.minY * H, (b.maxX - b.minX) * W, (b.maxY - b.minY) * H);
+
+      // Temporal lock: keep tracking the blob nearest to where the LED was last frame.
+      // A red poster/shirt elsewhere can only steal the lock after the LED is missing
+      // for ~10 frames (or when you press Re-lock LED).
+      const GATE_PX = 80;
+      const MAX_MISS = 10;
+      let chosen = null;
+
+      if (candidates.length > 0) {
+        if (state.lockX !== null) {
+          const predX = state.lockX + state.lockVX;
+          const predY = state.lockY + state.lockVY;
+          let best = null, bestCost = Infinity;
+          for (const c of candidates) {
+            const d = Math.hypot(c.cx - predX, c.cy - predY);
+            if (d > GATE_PX) continue;
+            // Nearby candidate wins; LED-likeness breaks ties
+            const cost = d * (1.6 - Math.min(1, c.ledScore / 1500));
+            if (cost < bestCost) { bestCost = cost; best = c; }
+          }
+          if (best) {
+            chosen = best;
+            const dx = best.cx - state.lockX, dy = best.cy - state.lockY;
+            state.lockVX = Math.max(-40, Math.min(40, state.lockVX * 0.5 + dx * 0.5));
+            state.lockVY = Math.max(-40, Math.min(40, state.lockVY * 0.5 + dy * 0.5));
+            state.lockMissFrames = 0;
+          } else {
+            state.lockMissFrames++;
+            if (state.lockMissFrames >= MAX_MISS) {
+              // LED truly gone for a while: drop lock and re-acquire globally
+              state.lockX = null;
+              state.lockVX = 0;
+              state.lockVY = 0;
+              state.lockMissFrames = 0;
+            }
+          }
+        }
+        if (!chosen && state.lockX === null) {
+          // Global acquire: most LED-like candidate (white-hot core + compact + bright)
+          for (const c of candidates) {
+            if (!chosen || c.ledScore > chosen.ledScore) chosen = c;
+          }
+        }
+      }
+
+      if (chosen) {
+        state.lockX = chosen.cx;
+        state.lockY = chosen.cy;
+        state.lockMissFrames = 0;
+        state.rawCamX = chosen.cx / W;
+        state.rawCamY = chosen.cy / H;
+        state.detected = true;
+
+        const blobW = chosen.blobW;
+        const normDepth = Math.min(2.2, Math.max(0.45, 26 / blobW));
+        state.depthFactor = state.depthFactor * 0.82 + normDepth * 0.18;
+
+        const nx = (state.rawCamX - b.minX) / Math.max(0.05, b.maxX - b.minX);
+        let ny = (state.rawCamY - b.minY) / Math.max(0.05, b.maxY - b.minY);
+        ny += ((state.depthFactor - 1.0) * state.parallaxComp) / 100;
+
+        const targetX = Math.max(0, Math.min(1, nx)) * paintCanvas.width;
+        const targetY = Math.max(0, Math.min(1, ny)) * paintCanvas.height;
+
+        const alpha = 1 - state.smoothing;
+        state.cursorX += (targetX - state.cursorX) * alpha;
+        state.cursorY += (targetY - state.cursorY) * alpha;
+
+        // Draw lock reticle on PiP
+        camCtx.strokeStyle = chosen.coreCount > 0 ? "#4de6e0" : "#f59e0b";
+        camCtx.lineWidth = 2;
+        camCtx.beginPath();
+        camCtx.arc(chosen.cx, chosen.cy, Math.max(8, blobW / 2), 0, Math.PI * 2);
+        camCtx.stroke();
+
+        trackReadout.innerHTML =
+          `Red LED locked: <b>${Math.round(state.cursorX)}, ${Math.round(state.cursorY)}</b> · ` +
+          `Halo px: <b>${chosen.redHaloCount}</b> · Hot core px: <b>${chosen.coreCount}</b> · ` +
+          `Peak R: <b>${chosen.peakR}</b> · Scale: <b>${state.depthFactor.toFixed(2)}×</b>`;
+      } else {
+        state.detected = false;
+        if (state.lockX !== null) {
+          trackReadout.innerHTML =
+            `LED dropped — holding lock at last known spot (missing ${state.lockMissFrames}/${MAX_MISS}). ` +
+            `Red objects outside the active zone or without a bright white-hot core are ignored.`;
+        } else {
+          trackReadout.innerHTML =
+            `Searching for Red LED... (check Active Zone, lower <i>Min LED Brightness</i> if dim, ` +
+            `raise <i>Red Dominance</i> if room has red items). Press <b>Re-lock LED</b> after removing red clutter.`;
+        }
+      }
+      updateTrackStatus();
+    }
+
+    // =========================================================================
+    // 6. 4-Corner Comfortable-Zone Calibration
+    // =========================================================================
+    const calibOverlay = document.getElementById("calibOverlay");
+    const calibPrompt = document.getElementById("calibPrompt");
+    const calibTarget = document.getElementById("calibTarget");
+    const CALIB_CORNERS = [
+      { name: "TOP-LEFT", x: "8%", y: "10%" },
+      { name: "TOP-RIGHT", x: "92%", y: "10%" },
+      { name: "BOTTOM-RIGHT", x: "92%", y: "90%" },
+      { name: "BOTTOM-LEFT", x: "8%", y: "90%" }
+    ];
+    let calibPts = [];
+
+    document.getElementById("btnCalibrate").addEventListener("click", () => {
+      if (!state.camRunning) {
+        trackReadout.textContent = "Start the webcam first before calibrating!";
+        return;
+      }
+      calibPts = [];
+      state.calibStep = 0;
+      showCalibStep();
+    });
+
+    document.getElementById("btnCancelCalib").addEventListener("click", () => {
+      state.calibStep = -1;
+      calibOverlay.classList.remove("active");
+    });
+
+    function showCalibStep() {
+      const c = CALIB_CORNERS[state.calibStep];
+      calibOverlay.classList.add("active");
+      calibPrompt.innerHTML =
+        `Hold the Red LED comfortably at the <b>${c.name}</b> of your reach, then press the <b>BOOT button</b> (or <b>SPACE</b>).`;
+      calibTarget.style.left = c.x;
+      calibTarget.style.top = c.y;
+    }
+
+    function recordCalibPoint() {
+      calibPts.push({ x: state.rawCamX, y: state.rawCamY });
+      playRattleSound();
+      state.calibStep++;
+      if (state.calibStep >= 4) {
+        const xs = calibPts.map((p) => p.x);
+        const ys = calibPts.map((p) => p.y);
+        state.calibBounds = {
+          minX: Math.min(...xs),
+          maxX: Math.max(...xs),
+          minY: Math.min(...ys),
+          maxY: Math.max(...ys)
+        };
+        state.calibStep = -1;
+        calibOverlay.classList.remove("active");
+        trackReadout.textContent = "4-corner calibration saved!";
+      } else {
+        showCalibStep();
+      }
+    }
+
+    // =========================================================================
+    // 7. Brush Rendering Engine
+    // =========================================================================
+    function getEffectiveRadius() {
+      const mult = state.depthScalesSize ? state.depthFactor : 1.0;
+      return Math.max(4, state.baseSize * mult);
+    }
+
+    function paintAt(x, y, prevX, prevY) {
+      const r = getEffectiveRadius();
+      const color = state.color;
+
+      if (state.brush === "eraser") {
+        pCtx.save();
+        pCtx.globalCompositeOperation = "destination-out";
+        pCtx.beginPath();
+        pCtx.arc(x, y, r * 1.15, 0, Math.PI * 2);
+        pCtx.fill();
+        pCtx.restore();
+        return;
+      }
+
+      if (state.brush === "spray" || state.brush === "drip") {
+        const particles = Math.floor(r * 2.2);
+        pCtx.fillStyle = color;
+        for (let i = 0; i < particles; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const dist = Math.pow(Math.random(), 0.72) * r;
+          const px = x + Math.cos(angle) * dist;
+          const py = y + Math.sin(angle) * dist;
+          const dotSize = 1 + Math.random() * (dist < r * 0.45 ? 2.8 : 1.6);
+          pCtx.globalAlpha = 0.25 + (1 - dist / r) * 0.65;
+          pCtx.fillRect(px, py, dotSize, dotSize);
+        }
+        pCtx.globalAlpha = 1;
+
+        if (state.brush === "drip" && Math.random() < 0.22) {
+          state.drips.push({
+            x: x + (Math.random() - 0.5) * r * 0.7,
+            y: y + r * 0.2,
+            vy: 0.6 + Math.random() * 1.5,
+            radius: 2 + Math.random() * 3.5,
+            life: 45 + Math.random() * 90,
+            color
+          });
+        }
+        return;
+      }
+
+      if (state.brush === "airbrush") {
+        const grad = pCtx.createRadialGradient(x, y, 0, x, y, r * 1.45);
+        grad.addColorStop(0, color);
+        grad.addColorStop(0.35, color + "88");
+        grad.addColorStop(1, color + "00");
+        pCtx.fillStyle = grad;
+        pCtx.beginPath();
+        pCtx.arc(x, y, r * 1.45, 0, Math.PI * 2);
+        pCtx.fill();
+        return;
+      }
+
+      if (state.brush === "ribbon") {
+        const x0 = prevX ?? x, y0 = prevY ?? y;
+        pCtx.save();
+        pCtx.strokeStyle = color;
+        pCtx.lineWidth = r * 0.75;
+        pCtx.lineCap = "round";
+        pCtx.lineJoin = "round";
+        pCtx.beginPath();
+        pCtx.moveTo(x0, y0);
+        pCtx.lineTo(x, y);
+        pCtx.stroke();
+
+        pCtx.strokeStyle = "rgba(7, 11, 18, 0.75)";
+        pCtx.lineWidth = 2.5;
+        pCtx.beginPath();
+        pCtx.moveTo(x0 + r * 0.35, y0 - r * 0.25);
+        pCtx.lineTo(x + r * 0.35, y - r * 0.25);
+        pCtx.stroke();
+        pCtx.restore();
+        return;
+      }
+
+      if (state.brush === "pixel") {
+        const cell = Math.max(10, Math.round(r * 0.7));
+        const gx = Math.floor(x / cell) * cell;
+        const gy = Math.floor(y / cell) * cell;
+        pCtx.fillStyle = color;
+        pCtx.fillRect(gx, gy, cell - 1, cell - 1);
+        return;
+      }
+
+      if (state.brush === "marker") {
+        const x0 = prevX ?? x, y0 = prevY ?? y;
+        pCtx.save();
+        pCtx.strokeStyle = color;
+        pCtx.lineWidth = Math.max(4, r * 0.38);
+        pCtx.lineCap = "round";
+        pCtx.beginPath();
+        pCtx.moveTo(x0, y0);
+        pCtx.lineTo(x, y);
+        pCtx.stroke();
+        pCtx.restore();
+      }
+    }
+
+    function stepDrips() {
+      for (let i = state.drips.length - 1; i >= 0; i--) {
+        const d = state.drips[i];
+        pCtx.fillStyle = d.color;
+        pCtx.beginPath();
+        pCtx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+        pCtx.fill();
+        d.y += d.vy;
+        d.radius *= 0.992;
+        d.life -= 1;
+        if (d.life <= 0 || d.radius < 0.8) state.drips.splice(i, 1);
+      }
+    }
+
+    // =========================================================================
+    // 7b. Circle Accuracy Mini-Game (ONE TRY: trace one lap, release to score)
+    // =========================================================================
+    const circleGame = {
+      active: false,
+      done: false,
+      started: false,
+      points: [],
+      buckets: new Set(),
+      lastAngle: null,
+      best: Number(localStorage.getItem("ausCircleBest") || 0)
+    };
+    const circleHud = document.getElementById("circleHud");
+
+    function circleGeom() {
+      const W = paintCanvas.width, H = paintCanvas.height;
+      return { cx: W / 2, cy: H / 2, R: Math.min(W, H) * 0.30 };
+    }
+
+    function circleStats() {
+      const { cx, cy, R } = circleGeom();
+      const pts = circleGame.points;
+      if (!pts.length) return { coverage: 0, avgDev: 0, radialScore: 0, accuracy: 0, cx, cy, R };
+      let sumScore = 0, sumDev = 0;
+      for (const p of pts) {
+        const e = Math.abs(Math.hypot(p.x - cx, p.y - cy) - R);
+        sumDev += e;
+        sumScore += 1 - Math.min(1, e / (0.22 * R));
+      }
+      const radialScore = sumScore / pts.length;
+      const coverage = Math.min(1, circleGame.buckets.size / 72);
+      const accuracy = Math.round(100 * radialScore * (0.55 + 0.45 * coverage));
+      return { coverage, avgDev: sumDev / pts.length, radialScore, accuracy, cx, cy, R };
+    }
+
+    function startCircleGame() {
+      stopPongGame();
+      stopWhackGame();
+      hideGameModal();
+      setUIMode("game");
+      circleGame.active = true;
+      circleGame.done = false;
+      circleGame.started = false;
+      circleGame.points = [];
+      circleGame.buckets = new Set();
+      circleGame.lastAngle = null;
+      document.getElementById("drawer").classList.add("hidden");
+      circleHud.style.display = "block";
+      circleHud.textContent = "CIRCLE · ONE TRY · hold trigger and draw one lap around the ring — release to score";
+    }
+
+    function stopCircleGame() {
+      circleGame.active = false;
+      circleGame.done = false;
+      circleGame.started = false;
+      circleGame.points = [];
+      circleGame.buckets = new Set();
+      circleGame.lastAngle = null;
+      circleHud.style.display = "none";
+    }
+
+    async function finishCircleGame() {
+      if (circleGame.done) return;
+      circleGame.done = true;
+      const s = circleStats();
+      const acc = s.accuracy;
+      if (acc > circleGame.best) {
+        circleGame.best = acc;
+        localStorage.setItem("ausCircleBest", String(acc));
+      }
+      const res = await recordScore("circle", acc, `${s.avgDev.toFixed(1)}px dev · ${Math.round(s.coverage * 100)}% ring`);
+      showGameModal(
+        "CIRCLE ACCURACY · ONE TRY",
+        acc + "%",
+        `Avg deviation: <b>${s.avgDev.toFixed(1)} px</b> (${(s.avgDev / s.R * 100).toFixed(1)}% of radius)<br>` +
+        `Ring covered: <b>${Math.round(s.coverage * 100)}%</b> · Personal best: <b>${circleGame.best}%</b><br>` +
+        `Arcade score: <b>+${res.points} pts</b> · Pilot: <b>${res.pilot.name} (${res.pilot.id})</b>`,
+        acc >= 85 ? "#7dffb0" : acc >= 65 ? "#4fe3ff" : "#ffb238",
+        null
+      );
+      circleHud.textContent = "CIRCLE · one try complete — Close to return to the Spray Wall";
+    }
+
+    function updateCircleGame(spraying, canPaint) {
+      const { cx, cy, R } = circleGeom();
+
+      if (!circleGame.done) {
+        if (spraying && canPaint) {
+          circleGame.started = true;
+          const x = state.cursorX, y = state.cursorY;
+          const last = circleGame.points[circleGame.points.length - 1];
+          if (!last || Math.hypot(x - last.x, y - last.y) >= 2.5) {
+            circleGame.points.push({ x, y });
+            const dx = x - cx, dy = y - cy;
+            const dist = Math.hypot(dx, dy);
+            const err = Math.abs(dist - R);
+            if (err <= 0.22 * R) {
+              const ang = Math.atan2(dy, dx);
+              if (circleGame.lastAngle === null) {
+                circleGame.buckets.add(Math.floor(((ang + Math.PI) / (2 * Math.PI)) * 72) % 72);
+              } else {
+                let delta = ang - circleGame.lastAngle;
+                if (delta > Math.PI) delta -= 2 * Math.PI;
+                if (delta < -Math.PI) delta += 2 * Math.PI;
+                if (Math.abs(delta) <= 0.6) {
+                  const steps = Math.max(1, Math.ceil(Math.abs(delta) / (Math.PI / 36)));
+                  for (let i = 0; i <= steps; i++) {
+                    const a = circleGame.lastAngle + (delta * i) / steps;
+                    circleGame.buckets.add(Math.floor(((a + Math.PI) / (2 * Math.PI)) * 72) % 72);
+                  }
+                }
+              }
+              circleGame.lastAngle = ang;
+            } else {
+              circleGame.lastAngle = null;
+            }
+            if (circleGame.points.length >= 24 && circleGame.buckets.size / 72 >= 0.92) {
+              finishCircleGame();
+            }
+          }
+        } else if (circleGame.started && circleGame.points.length >= 3) {
+          // Released the trigger: the single try is over.
+          finishCircleGame();
+        }
+
+        if (!circleGame.done) {
+          const s = circleStats();
+          circleHud.textContent =
+            circleGame.started
+              ? `CIRCLE · ONE TRY · Coverage ${Math.round(s.coverage * 100)}% · Avg dev ${s.avgDev.toFixed(1)} px — release to finish`
+              : "CIRCLE · ONE TRY · hold trigger and draw one lap around the ring — release to score";
+        }
+      }
+
+      fxCtx.save();
+      fxCtx.strokeStyle = "rgba(255,255,255,0.10)";
+      fxCtx.lineWidth = R * 0.44;
+      fxCtx.beginPath();
+      fxCtx.arc(cx, cy, R, 0, Math.PI * 2);
+      fxCtx.stroke();
+      fxCtx.strokeStyle = "rgba(255,255,255,0.75)";
+      fxCtx.lineWidth = 2;
+      fxCtx.setLineDash([9, 7]);
+      fxCtx.beginPath();
+      fxCtx.arc(cx, cy, R, 0, Math.PI * 2);
+      fxCtx.stroke();
+      fxCtx.setLineDash([]);
+      fxCtx.fillStyle = "rgba(255,255,255,0.85)";
+      fxCtx.beginPath();
+      fxCtx.arc(cx, cy, 4, 0, Math.PI * 2);
+      fxCtx.fill();
+      fxCtx.strokeStyle = "rgba(255,255,255,0.5)";
+      fxCtx.lineWidth = 1.5;
+      fxCtx.beginPath();
+      fxCtx.moveTo(cx - 14, cy); fxCtx.lineTo(cx + 14, cy);
+      fxCtx.moveTo(cx, cy - 14); fxCtx.lineTo(cx, cy + 14);
+      fxCtx.stroke();
+
+      const pts = circleGame.points;
+      fxCtx.lineWidth = 3.5;
+      fxCtx.lineCap = "round";
+      for (let i = 1; i < pts.length; i++) {
+        const e = Math.abs(Math.hypot(pts[i].x - cx, pts[i].y - cy) - R);
+        const rel = e / R;
+        fxCtx.strokeStyle = rel <= 0.08 ? "#22c55e" : rel <= 0.16 ? "#4de6e0" : rel <= 0.22 ? "#f59e0b" : "#ff4d6d";
+        fxCtx.beginPath();
+        fxCtx.moveTo(pts[i - 1].x, pts[i - 1].y);
+        fxCtx.lineTo(pts[i].x, pts[i].y);
+        fxCtx.stroke();
+      }
+      fxCtx.restore();
+    }
+
+    document.getElementById("btnCircleGame").addEventListener("click", (e) => {
+      e.target.blur();
+      ensureAudio();
+      startCircleGame();
+    });
+
+    // =========================================================================
+    // 7c. Shared Game Modal (Pong / Whack-a-Mole)
+    // =========================================================================
+    const gameModal = document.getElementById("gameModal");
+    const gameModalTitle = document.getElementById("gameModalTitle");
+    const gameModalScore = document.getElementById("gameModalScore");
+    const gameModalDetail = document.getElementById("gameModalDetail");
+    let gameRetryFn = null;
+
+    const btnGameRetry = document.getElementById("btnGameRetry");
+
+    function showGameModal(title, score, detail, color, retryFn) {
+      gameModal.style.display = "block";
+      gameModalTitle.textContent = title;
+      gameModalScore.textContent = score;
+      gameModalScore.style.color = color;
+      gameModalDetail.innerHTML = detail;
+      gameRetryFn = retryFn;
+      btnGameRetry.style.display = retryFn ? "" : "none";
+    }
+    function hideGameModal() {
+      gameModal.style.display = "none";
+      gameRetryFn = null;
+    }
+    btnGameRetry.addEventListener("click", () => {
+      const fn = gameRetryFn;
+      hideGameModal();
+      if (fn) fn();
+    });
+    document.getElementById("btnGameClose").addEventListener("click", () => {
+      hideGameModal();
+      enterSprayMode();
+    });
+
+    // ---------- Mode switching ----------
+    function setUIMode(mode) {
+      document.body.classList.toggle("mode-game", mode === "game");
+      document.body.classList.toggle("mode-spray", mode === "spray");
+      const sprayBtn = document.getElementById("btnSprayMode");
+      if (sprayBtn) sprayBtn.classList.toggle("active-mode", mode === "spray");
+      if (mode === "spray") circleHud.style.display = "none";
+    }
+    function stopAllGames() {
+      stopPongGame();
+      stopWhackGame();
+      stopCircleGame();
+      hideGameModal();
+    }
+    function enterSprayMode() {
+      stopAllGames();
+      document.getElementById("leaderboardModal").classList.remove("open");
+      setUIMode("spray");
+    }
+    document.getElementById("btnSprayMode").addEventListener("click", (e) => {
+      e.target.blur();
+      enterSprayMode();
+    });
+
+    // ---------- Pilot check-in (shared with IoT Arcade) ----------
+    const PILOT_KEY = "iot-arcade-pilot";
+    const ARCADE_SCORES_KEY = "iot-arcade-scores";
+    const NOVA_KEY = "novaSquadron.board.v2";
+    const ARCADE_GAME_IDS = ["quickdraw", "lantern", "nova", "circle", "whack", "pong"];
+    const ARCADE_RULES = {
+      quickdraw: (ms) => (650 - ms) * 2,
+      lantern: (reeds) => reeds * 40,
+      nova: (score) => score / 10,
+      circle: (accuracy) => accuracy * 10,
+      whack: (hits) => hits * 50,
+      pong: (pts) => pts
+    };
+    const toPoints = (game, raw) => {
+      const rule = ARCADE_RULES[game];
+      if (!rule) return 0;
+      return Math.round(Math.max(0, Math.min(1000, rule(Number(raw) || 0))));
+    };
+
+    let pilot = null;
+    try {
+      const saved = JSON.parse(localStorage.getItem(PILOT_KEY));
+      if (saved && saved.name && saved.id) pilot = { name: String(saved.name), id: String(saved.id) };
+    } catch { /* storage blocked */ }
+    let pilotWaiters = [];
+
+    const btnPilot = document.getElementById("btnPilot");
+    const pilotModal = document.getElementById("pilotModal");
+    const pilotNameInput = document.getElementById("pilotName");
+    const pilotIdInput = document.getElementById("pilotId");
+
+    function updatePilotChip() {
+      btnPilot.textContent = pilot ? `Pilot: ${pilot.name} · ${pilot.id}` : "Pilot: Check In";
+    }
+    function openPilotModal() {
+      pilotNameInput.value = pilot && pilot.id !== "guest" ? pilot.name : "";
+      pilotIdInput.value = pilot && pilot.id !== "guest" ? pilot.id : "";
+      pilotModal.classList.add("open");
+      setTimeout(() => pilotNameInput.focus(), 30);
+    }
+    function resolvePilot(p) {
+      pilot = p;
+      try { localStorage.setItem(PILOT_KEY, JSON.stringify(p)); } catch { /* ignore */ }
+      updatePilotChip();
+      pilotModal.classList.remove("open");
+      const waiting = pilotWaiters;
+      pilotWaiters = [];
+      waiting.forEach((fn) => fn(p));
+    }
+    function ensurePilot() {
+      if (pilot) return Promise.resolve(pilot);
+      return new Promise((resolve) => {
+        pilotWaiters.push(resolve);
+        openPilotModal();
+      });
+    }
+    document.getElementById("btnPilotSave").addEventListener("click", () => {
+      const name = pilotNameInput.value.trim().slice(0, 16);
+      const id = pilotIdInput.value.trim().slice(0, 16);
+      if (!name || !id) {
+        showToast("Enter both a pilot name and an ID", true);
+        return;
+      }
+      resolvePilot({ name, id });
+    });
+    document.getElementById("btnPilotGuest").addEventListener("click", () => resolvePilot({ name: "Guest", id: "guest" }));
+    document.getElementById("btnPilotCancel").addEventListener("click", () => {
+      pilotModal.classList.remove("open");
+      if (pilotWaiters.length) showToast("Check-in cancelled — score not saved", true);
+      pilotWaiters = [];
+    });
+    btnPilot.addEventListener("click", (e) => { e.target.blur(); openPilotModal(); });
+    [pilotNameInput, pilotIdInput].forEach((inp) => {
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") document.getElementById("btnPilotSave").click();
+      });
+    });
+    updatePilotChip();
+
+    // ---------- Arcade high scores + shared leaderboard ----------
+    const lbModal = document.getElementById("leaderboardModal");
+    const lbList = document.getElementById("leaderboardList");
+    let lbGame = "circle";
+
+    function readJson(key, fallback) {
+      try {
+        const v = JSON.parse(localStorage.getItem(key));
+        return v ?? fallback;
+      } catch { return fallback; }
+    }
+    function arcadeScoresData() {
+      const d = readJson(ARCADE_SCORES_KEY, {});
+      return d && typeof d === "object" ? d : {};
+    }
+    function saveArcadeScore(game, name, id, raw) {
+      const data = arcadeScoresData();
+      const rows = Array.isArray(data[game]) ? data[game] : [];
+      const same = (r) => String(r.id || "").toLowerCase() === String(id).toLowerCase();
+      const entry = { name, id, score: Number(raw) || 0, ts: Date.now() };
+      const best = rows.filter(same).reduce((a, b) => {
+        return toPoints(game, b.score) >= toPoints(game, a.score) ? b : a;
+      }, entry);
+      data[game] = [...rows.filter((r) => !same(r)), best];
+      try { localStorage.setItem(ARCADE_SCORES_KEY, JSON.stringify(data)); } catch { /* ignore */ }
+    }
+    function arcadeRuns(game) {
+      if (game === "nova") {
+        const runs = readJson(NOVA_KEY, []);
+        return Array.isArray(runs) ? runs : [];
+      }
+      const rows = arcadeScoresData()[game];
+      return Array.isArray(rows) ? rows : [];
+    }
+    function arcadeTable() {
+      const players = new Map();
+      for (const game of ARCADE_GAME_IDS) {
+        for (const run of arcadeRuns(game)) {
+          const id = String(run.id || "guest");
+          const key = id.toLowerCase();
+          const player = players.get(key) || { id, name: String(run.name || "Guest"), best: {}, total: 0 };
+          player.best[game] = Math.max(player.best[game] || 0, toPoints(game, Number(run.score) || 0));
+          players.set(key, player);
+        }
+      }
+      for (const p of players.values()) {
+        p.total = ARCADE_GAME_IDS.reduce((sum, g) => sum + (p.best[g] || 0), 0);
+      }
+      return [...players.values()].sort((a, b) => b.total - a.total);
+    }
+    function localRowsFor(game) {
+      if (game === "pilots") {
+        return arcadeTable().map((p) => ({ name: p.name, id: p.id, score: p.total, meta: p.id }));
+      }
+      return arcadeRuns(game)
+        .map((r) => ({
+          name: String(r.name || "Guest"),
+          score: toPoints(game, Number(r.score) || 0),
+          meta: `${r.id || "guest"} · ${r.score} raw`,
+          ts: r.ts || 0
+        }))
+        .sort((a, b) => b.score - a.score);
+    }
+
+    async function recordScore(game, raw, meta) {
+      const p = await ensurePilot();
+      const pts = toPoints(game, raw);
+      saveArcadeScore(game, p.name, p.id, raw);
+      try {
+        const res = await fetch("/api/leaderboard", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ game, name: p.name, score: pts, meta: `${p.id} · ${meta}` })
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json().catch(() => ({}));
+        showToast(`+${pts} pts for ${p.name}${data.rank ? " · rank #" + data.rank : ""}`);
+      } catch {
+        showToast(`Saved to high scores (+${pts} pts) — shared leaderboard offline`);
+      }
+      return { pilot: p, points: pts };
+    }
+
+    function renderLeaderboard(items, offline) {
+      lbList.innerHTML = "";
+      if (!items.length) {
+        lbList.innerHTML = '<div class="lb-empty">No scores yet — be the first!</div>';
+        return;
+      }
+      items.slice(0, 15).forEach((it, i) => {
+        const row = document.createElement("div");
+        row.className = "lb-row";
+        if (pilot && String(it.id || "").toLowerCase() === pilot.id.toLowerCase()) row.classList.add("me");
+        if (pilot && String(it.name || "").toLowerCase() === pilot.name.toLowerCase() && !it.id) row.classList.add("me");
+        const rank = document.createElement("span");
+        rank.className = "lb-rank";
+        rank.textContent = "#" + (i + 1);
+        const name = document.createElement("span");
+        name.className = "lb-name";
+        name.textContent = it.name || "Guest";
+        if (it.meta) {
+          const small = document.createElement("small");
+          small.textContent = it.meta;
+          name.appendChild(small);
+        }
+        const score = document.createElement("span");
+        score.className = "lb-score";
+        score.textContent = String(it.score);
+        row.append(rank, name, score);
+        lbList.appendChild(row);
+      });
+      if (offline) {
+        const note = document.createElement("div");
+        note.className = "lb-empty";
+        note.style.paddingTop = "10px";
+        note.textContent = "Showing scores saved on this computer.";
+        lbList.appendChild(note);
+      }
+    }
+    async function openLeaderboard(game) {
+      if (game) lbGame = game;
+      lbModal.classList.add("open");
+      document.querySelectorAll(".lb-tabs button").forEach((b) => {
+        b.classList.toggle("active", b.dataset.lb === lbGame);
+      });
+      lbList.innerHTML = '<div class="lb-empty">Loading scores…</div>';
+      const requestedGame = lbGame;
+      if (requestedGame === "pilots") {
+        renderLeaderboard(localRowsFor("pilots"), false);
+        return;
+      }
+      let items = null;
+      try {
+        const res = await fetch("/api/leaderboard?game=" + encodeURIComponent(requestedGame), { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.items)) items = data.items;
+        }
+      } catch { /* offline */ }
+      if (lbGame !== requestedGame) return;
+      if (items === null) renderLeaderboard(localRowsFor(requestedGame), true);
+      else renderLeaderboard(items, false);
+    }
+    document.querySelectorAll(".lb-tabs button").forEach((b) => {
+      b.addEventListener("click", () => { b.blur(); openLeaderboard(b.dataset.lb); });
+    });
+    document.getElementById("btnLbClose").addEventListener("click", () => lbModal.classList.remove("open"));
+    document.getElementById("btnLeaderboard").addEventListener("click", (e) => {
+      e.target.blur();
+      openLeaderboard(lbGame);
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (pilotModal.classList.contains("open")) {
+        document.getElementById("btnPilotCancel").click();
+        return;
+      }
+      if (lbModal.classList.contains("open")) {
+        lbModal.classList.remove("open");
+        return;
+      }
+      if (circleGame.active || pongGame.active || whackGame.active) enterSprayMode();
+    });
+
+    // =========================================================================
+    // 7d. Pong — paddle follows the LED / mouse, BOOT / Space / click to serve
+    // =========================================================================
+    const pongGame = {
+      active: false,
+      done: false,
+      scoreP: 0,
+      scoreC: 0,
+      targetScore: 5,
+      phase: "serve",       // serve | play | point
+      phaseUntil: 0,
+      ball: { x: 0, y: 0, vx: 0, vy: 0 },
+      playerX: null,
+      cpuX: null,
+      ballR: 8,
+      flash: 0,
+      startTime: 0
+    };
+
+    function pongGeom() {
+      const W = paintCanvas.width, H = paintCanvas.height;
+      const paddleW = Math.max(96, Math.min(220, W * 0.16));
+      const paddleH = Math.max(12, Math.min(18, H * 0.022));
+      const margin = Math.max(34, H * 0.06);
+      const ballR = Math.max(7, Math.min(11, W * 0.008));
+      return { W, H, paddleW, paddleH, margin, ballR, topY: margin, botY: H - margin };
+    }
+
+    function pongResetBall() {
+      const g = pongGeom();
+      pongGame.ball = { x: g.W / 2, y: g.H / 2, vx: 0, vy: 0 };
+      pongGame.phase = "serve";
+      pongGame.playerX = pongGame.playerX ?? g.W / 2;
+      pongGame.cpuX = pongGame.cpuX ?? g.W / 2;
+    }
+
+    function startPongGame() {
+      stopCircleGame();
+      stopWhackGame();
+      hideGameModal();
+      setUIMode("game");
+      pongGame.active = true;
+      pongGame.done = false;
+      pongGame.scoreP = 0;
+      pongGame.scoreC = 0;
+      pongGame.playerX = null;
+      pongGame.cpuX = null;
+      pongGame.flash = 0;
+      pongGame.startTime = performance.now();
+      pongResetBall();
+      document.getElementById("drawer").classList.add("hidden");
+      circleHud.style.display = "block";
+      circleHud.textContent = "PONG · Move paddle with LED / mouse · Press BOOT / Space / click to serve · First to 5";
+    }
+
+    function stopPongGame() {
+      pongGame.active = false;
+      pongGame.done = false;
+      pongGame.phase = "serve";
+      if (!circleGame.active && !whackGame.active) circleHud.style.display = "none";
+    }
+
+    function pongLaunch() {
+      const g = pongGeom();
+      const speed = Math.max(420, g.H * 0.58);
+      const ang = (Math.random() * 0.7 - 0.35);
+      pongGame.ball.vx = Math.sin(ang) * speed;
+      pongGame.ball.vy = -Math.cos(ang) * speed; // toward CPU at the top
+      pongGame.phase = "play";
+    }
+
+    async function finishPong() {
+      if (pongGame.done) return;
+      pongGame.done = true;
+      pongGame.phase = "over";
+      const won = pongGame.scoreP > pongGame.scoreC;
+      const secs = Math.max(1, (performance.now() - pongGame.startTime) / 1000);
+      if (won) {
+        // Higher is better: win fast and concede few points.
+        const pts = Math.max(50, Math.round(1000 - secs * 12 - pongGame.scoreC * 60));
+        const res = await recordScore("pong", pts, `${pongGame.scoreP}-${pongGame.scoreC} in ${secs.toFixed(0)}s`);
+        showGameModal(
+          "YOU WIN!",
+          String(pts),
+          `Beat CPU <b>${pongGame.scoreP}–${pongGame.scoreC}</b> in <b>${secs.toFixed(1)}s</b><br>` +
+          `Arcade score: <b>+${res.points} pts</b> · Pilot: <b>${res.pilot.name} (${res.pilot.id})</b>`,
+          "#7dffb0",
+          startPongGame
+        );
+      } else {
+        showGameModal(
+          "CPU WINS",
+          pongGame.scoreP + " – " + pongGame.scoreC,
+          `CPU took the match ${pongGame.scoreC}–${pongGame.scoreP} · win a match to post a leaderboard score`,
+          "#ff7a45",
+          startPongGame
+        );
+      }
+    }
+
+    function updatePong(spraying, canPaint, dt) {
+      const g = pongGeom();
+      const half = g.paddleW / 2;
+
+      if (pongGame.playerX === null) pongGame.playerX = g.W / 2;
+      if (pongGame.cpuX === null) pongGame.cpuX = g.W / 2;
+
+      // Player paddle follows the LED / mouse X
+      const targetP = Math.max(half, Math.min(g.W - half, state.cursorX));
+      pongGame.playerX += (targetP - pongGame.playerX) * Math.min(1, dt * 28);
+
+      if (pongGame.phase === "serve") {
+        pongGame.ball.x = g.W / 2;
+        pongGame.ball.y = g.H / 2;
+        if (!pongGame.done && spraying && canPaint) pongLaunch();
+      } else if (pongGame.phase === "point") {
+        if (performance.now() >= pongGame.phaseUntil) pongResetBall();
+      } else if (pongGame.phase === "play") {
+        const b = pongGame.ball;
+        b.speed = Math.hypot(b.vx, b.vy);
+        const speed = Math.hypot(b.vx, b.vy) || 500;
+
+        // CPU paddle chases the ball, capped speed so it can be beaten
+        const cpuTarget = Math.max(half, Math.min(g.W - half, b.x));
+        const cpuMax = Math.max(260, g.W * 0.42);
+        const step = cpuMax * dt;
+        if (pongGame.cpuX < cpuTarget) pongGame.cpuX = Math.min(cpuTarget, pongGame.cpuX + step);
+        else pongGame.cpuX = Math.max(cpuTarget, pongGame.cpuX - step);
+
+        // Move with sub-steps so the ball can't tunnel through paddles
+        const steps = Math.max(1, Math.ceil((speed * dt) / (g.ballR * 0.8)));
+        const sdt = dt / steps;
+        for (let s = 0; s < steps && pongGame.phase === "play"; s++) {
+          b.x += b.vx * sdt;
+          b.y += b.vy * sdt;
+
+          // Side walls
+          if (b.x - g.ballR < 0 && b.vx < 0) { b.x = g.ballR; b.vx = -b.vx; pongGame.flash = 0.12; }
+          if (b.x + g.ballR > g.W && b.vx > 0) { b.x = g.W - g.ballR; b.vx = -b.vx; pongGame.flash = 0.12; }
+
+          // Player paddle (bottom), ball travelling down
+          if (b.vy > 0 && b.y + g.ballR >= g.botY - g.paddleH / 2 && b.y - g.ballR <= g.botY + g.paddleH / 2) {
+            if (Math.abs(b.x - pongGame.playerX) <= half + g.ballR * 0.6) {
+              const off = Math.max(-1, Math.min(1, (b.x - pongGame.playerX) / half));
+              const ang = off * (Math.PI * 0.32);
+              const newSpeed = Math.min(g.H * 1.15, speed * 1.06);
+              b.vx = Math.sin(ang) * newSpeed;
+              b.vy = -Math.cos(ang) * newSpeed;
+              b.y = g.botY - g.paddleH / 2 - g.ballR - 1;
+              pongGame.flash = 0.2;
+            }
+          }
+          // CPU paddle (top), ball travelling up
+          if (b.vy < 0 && b.y - g.ballR <= g.topY + g.paddleH / 2 && b.y + g.ballR >= g.topY - g.paddleH / 2) {
+            if (Math.abs(b.x - pongGame.cpuX) <= half + g.ballR * 0.6) {
+              const off = Math.max(-1, Math.min(1, (b.x - pongGame.cpuX) / half));
+              const ang = off * (Math.PI * 0.30) + (Math.random() - 0.5) * 0.18;
+              const newSpeed = Math.min(g.H * 1.15, speed * 1.06);
+              b.vx = Math.sin(ang) * newSpeed;
+              b.vy = Math.cos(ang) * newSpeed;
+              b.y = g.topY + g.paddleH / 2 + g.ballR + 1;
+              pongGame.flash = 0.2;
+            }
+          }
+
+          // Scoring: past top = player point, past bottom = CPU point
+          if (b.y + g.ballR < -6) {
+            pongGame.scoreP++;
+            b.vx = 0; b.vy = 0;
+            if (pongGame.scoreP >= pongGame.targetScore) { finishPong(); break; }
+            pongGame.phase = "point";
+            pongGame.phaseUntil = performance.now() + 850;
+            break;
+          }
+          if (b.y - g.ballR > g.H + 6) {
+            pongGame.scoreC++;
+            b.vx = 0; b.vy = 0;
+            if (pongGame.scoreC >= pongGame.targetScore) { finishPong(); break; }
+            pongGame.phase = "point";
+            pongGame.phaseUntil = performance.now() + 850;
+            break;
+          }
+        }
+      }
+      if (pongGame.flash > 0) pongGame.flash = Math.max(0, pongGame.flash - dt);
+
+      // ---- HUD ----
+      circleHud.textContent = pongGame.done
+        ? "PONG · game over"
+        : `PONG · YOU ${pongGame.scoreP} — ${pongGame.scoreC} CPU · first to ${pongGame.targetScore}` +
+          (pongGame.phase === "serve" ? " · press BOOT / Space / click to serve" : "");
+
+      // ---- Draw on overlay ----
+      const f = fxCtx;
+      f.save();
+      // dim wall for readability
+      f.fillStyle = "rgba(5, 9, 16, 0.72)";
+      f.fillRect(0, 0, g.W, g.H);
+
+      // court
+      f.strokeStyle = "rgba(255,255,255,0.22)";
+      f.lineWidth = 2;
+      f.strokeRect(g.margin * 0.6, g.margin * 0.35, g.W - g.margin * 1.2, g.H - g.margin * 0.7);
+      f.setLineDash([10, 12]);
+      f.beginPath();
+      f.moveTo(g.margin * 0.6, g.H / 2);
+      f.lineTo(g.W - g.margin * 0.6, g.H / 2);
+      f.stroke();
+      f.setLineDash([]);
+
+      // big scores
+      f.textAlign = "center";
+      f.textBaseline = "middle";
+      f.font = `800 ${Math.round(Math.min(g.W, g.H) * 0.22)}px system-ui, sans-serif`;
+      f.fillStyle = "rgba(77, 230, 224, 0.16)";
+      f.fillText(String(pongGame.scoreP), g.W / 2, g.H * 0.72);
+      f.fillStyle = "rgba(255, 122, 69, 0.16)";
+      f.fillText(String(pongGame.scoreC), g.W / 2, g.H * 0.28);
+
+      // paddles
+      const drawPaddle = (x, y, color) => {
+        f.fillStyle = color;
+        f.shadowColor = color;
+        f.shadowBlur = 18 + pongGame.flash * 80;
+        const r = Math.min(g.paddleH / 2, 8);
+        f.beginPath();
+        f.roundRect(x - half, y - g.paddleH / 2, g.paddleW, g.paddleH, r);
+        f.fill();
+        f.shadowBlur = 0;
+      };
+      drawPaddle(pongGame.playerX, g.botY, "#4de6e0");
+      drawPaddle(pongGame.cpuX, g.topY, "#ff7a45");
+
+      // ball
+      const b = pongGame.ball;
+      f.fillStyle = pongGame.phase === "serve" ? "rgba(255,255,255,0.55)" : "#ffffff";
+      f.shadowColor = "#ffffff";
+      f.shadowBlur = pongGame.phase === "serve" ? 6 : 20;
+      f.beginPath();
+      f.arc(b.x, b.y, g.ballR, 0, Math.PI * 2);
+      f.fill();
+      f.shadowBlur = 0;
+
+      // labels
+      const ps = (pongGame.phase === "serve" && !pongGame.done)
+        ? "HOLD BOOT / SPACE / CLICK TO SERVE"
+        : pongGame.phase === "point" ? "POINT!" : "";
+      if (ps) {
+        f.font = "800 14px system-ui, sans-serif";
+        f.fillStyle = "#ffb347";
+        f.fillText(ps, g.W / 2, g.H / 2 + 46);
+      }
+      f.font = "700 11px system-ui, sans-serif";
+      f.fillStyle = "rgba(255,255,255,0.5)";
+      f.fillText("CPU", g.W / 2, g.topY + g.paddleH + 18);
+      f.fillText("YOU", g.W / 2, g.botY - g.paddleH - 14);
+      f.restore();
+    }
+
+    // =========================================================================
+    // 7e. Whack-a-Mole — move LED / mouse over a target while spraying to whack it
+    // =========================================================================
+    const WHACK_DURATION = 20;
+    const whackGame = {
+      active: false,
+      done: false,
+      score: 0,
+      hits: 0,
+      misses: 0,
+      timeLeft: WHACK_DURATION,
+      target: null,
+      nextSpawnAt: 0,
+      best: Number(localStorage.getItem("ausWhackBest") || 0),
+      pops: []
+    };
+
+    function whackLayout() {
+      const W = paintCanvas.width, H = paintCanvas.height;
+      const x0 = W * 0.20, x1 = W * 0.80, y0 = H * 0.26, y1 = H * 0.78;
+      const cw = (x1 - x0) / 3, ch = (y1 - y0) / 3;
+      const radius = Math.max(26, Math.min(56, Math.min(cw, ch) * 0.36));
+      const cells = [];
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+        cells.push({ x: x0 + (c + 0.5) * cw, y: y0 + (r + 0.5) * ch });
+      }
+      return { W, H, x0, y0, x1, y1, cw, ch, radius, cells };
+    }
+
+    function whackSpawnTarget() {
+      const L = whackLayout();
+      const prevIdx = whackGame.target ? whackGame.target.cell : -1;
+      let idx = Math.floor(Math.random() * 9);
+      if (idx === prevIdx) idx = (idx + 1 + Math.floor(Math.random() * 7)) % 9;
+      const life = Math.max(0.85, 1.75 - whackGame.hits * 0.035);
+      whackGame.target = { cell: idx, x: L.cells[idx].x, y: L.cells[idx].y, r: L.radius, born: performance.now(), life, done: false };
+    }
+
+    function startWhackGame() {
+      stopCircleGame();
+      stopPongGame();
+      hideGameModal();
+      setUIMode("game");
+      whackGame.active = true;
+      whackGame.done = false;
+      whackGame.score = 0;
+      whackGame.hits = 0;
+      whackGame.misses = 0;
+      whackGame.timeLeft = WHACK_DURATION;
+      whackGame.target = null;
+      whackGame.nextSpawnAt = performance.now() + 350;
+      whackGame.pops = [];
+      document.getElementById("drawer").classList.add("hidden");
+      circleHud.style.display = "block";
+      circleHud.textContent = "WHACK-A-MOLE · move LED / mouse onto a target and hold BOOT / Space / click to whack";
+    }
+
+    function stopWhackGame() {
+      whackGame.active = false;
+      whackGame.done = false;
+      whackGame.target = null;
+      if (!circleGame.active && !pongGame.active) circleHud.style.display = "none";
+    }
+
+    async function finishWhackGame() {
+      if (whackGame.done) return;
+      whackGame.done = true;
+      whackGame.target = null;
+      if (whackGame.score > whackGame.best) {
+        whackGame.best = whackGame.score;
+        localStorage.setItem("ausWhackBest", String(whackGame.best));
+      }
+      const res = await recordScore("whack", whackGame.score, `${whackGame.hits} hits · ${whackGame.misses} missed`);
+      showGameModal(
+        "TIME'S UP!",
+        String(whackGame.score),
+        `Hits: <b>${whackGame.hits}</b> · Missed: <b>${whackGame.misses}</b> · Personal best: <b>${whackGame.best}</b><br>` +
+        `Arcade score: <b>+${res.points} pts</b> (50 per hit) · Pilot: <b>${res.pilot.name} (${res.pilot.id})</b>`,
+        whackGame.score >= 12 ? "#7dffb0" : whackGame.score >= 6 ? "#4fe3ff" : "#ffb238",
+        startWhackGame
+      );
+    }
+
+    function updateWhack(spraying, canPaint, dt) {
+      const now = performance.now();
+      const L = whackLayout();
+
+      if (!whackGame.done) {
+        whackGame.timeLeft -= dt;
+        if (whackGame.timeLeft <= 0) {
+          whackGame.timeLeft = 0;
+          finishWhackGame();
+        }
+      }
+
+      if (!whackGame.done) {
+        // Spawn next target after a short gap
+        if (!whackGame.target && now >= whackGame.nextSpawnAt) {
+          whackSpawnTarget();
+        }
+        const t = whackGame.target;
+        if (t && !t.done) {
+          // Hit: spraying while cursor is on the target
+          if (spraying && canPaint) {
+            const d = Math.hypot(state.cursorX - t.x, state.cursorY - t.y);
+            if (d <= t.r * 1.12) {
+              t.done = true;
+              whackGame.hits++;
+              whackGame.score += 1;
+              whackGame.pops.push({ x: t.x, y: t.y, born: now, text: "+1" });
+              whackGame.target = null;
+              whackGame.nextSpawnAt = now + 140;
+            }
+          }
+          // Expired unhit
+          if (t && !t.done && (now - t.born) / 1000 >= t.life) {
+            t.done = true;
+            whackGame.misses++;
+            whackGame.target = null;
+            whackGame.nextSpawnAt = now + 180;
+          }
+        }
+      }
+
+      // HUD
+      circleHud.textContent = whackGame.done
+        ? "WHACK-A-MOLE · game over"
+        : `WHACK-A-MOLE · Score ${whackGame.score} · ${Math.ceil(whackGame.timeLeft)}s left · Best ${whackGame.best}`;
+
+      // ---- Draw ----
+      const f = fxCtx;
+      f.save();
+      f.fillStyle = "rgba(5, 9, 16, 0.62)";
+      f.fillRect(0, 0, L.W, L.H);
+
+      // 3x3 holes
+      for (let i = 0; i < 9; i++) {
+        const c = L.cells[i];
+        f.fillStyle = "rgba(255,255,255,0.05)";
+        f.beginPath();
+        f.arc(c.x, c.y, L.radius * 1.04, 0, Math.PI * 2);
+        f.fill();
+        f.strokeStyle = "rgba(77,230,224,0.22)";
+        f.lineWidth = 2;
+        f.beginPath();
+        f.arc(c.x, c.y, L.radius * 1.04, 0, Math.PI * 2);
+        f.stroke();
+      }
+
+      // Active target
+      const t = whackGame.target;
+      if (t && !t.done) {
+        const age = (now - t.born) / 1000;
+        const remain = Math.max(0, 1 - age / t.life);
+        const pop = Math.min(1, age / 0.10);
+        const r = t.r * (0.6 + 0.4 * pop);
+        const grad = f.createRadialGradient(t.x, t.y - r * 0.25, r * 0.1, t.x, t.y, r);
+        grad.addColorStop(0, "#ffe4c7");
+        grad.addColorStop(0.45, "#ff9a4d");
+        grad.addColorStop(1, "#e2431f");
+        f.fillStyle = grad;
+        f.shadowColor = "#ff7a45";
+        f.shadowBlur = 26;
+        f.beginPath();
+        f.arc(t.x, t.y, r, 0, Math.PI * 2);
+        f.fill();
+        f.shadowBlur = 0;
+        // rings
+        f.strokeStyle = "rgba(255,255,255,0.85)";
+        f.lineWidth = 3;
+        f.beginPath();
+        f.arc(t.x, t.y, r * 0.58, 0, Math.PI * 2);
+        f.stroke();
+        f.fillStyle = "#fff";
+        f.beginPath();
+        f.arc(t.x, t.y, r * 0.16, 0, Math.PI * 2);
+        f.fill();
+        // life ring
+        f.strokeStyle = remain > 0.35 ? "#4de6e0" : "#ff4d6d";
+        f.lineWidth = 5;
+        f.beginPath();
+        f.arc(t.x, t.y, r + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * remain);
+        f.stroke();
+      }
+
+      // "+1" popups
+      for (let i = whackGame.pops.length - 1; i >= 0; i--) {
+        const p = whackGame.pops[i];
+        const age = (now - p.born) / 1000;
+        if (age > 0.7) { whackGame.pops.splice(i, 1); continue; }
+        f.globalAlpha = Math.max(0, 1 - age / 0.7);
+        f.fillStyle = "#22c55e";
+        f.font = "800 24px system-ui, sans-serif";
+        f.textAlign = "center";
+        f.textBaseline = "middle";
+        f.fillText(p.text, p.x, p.y - age * 70);
+        f.globalAlpha = 1;
+      }
+
+      // timer bar
+      const barW = Math.min(L.W * 0.5, 520);
+      const bx = (L.W - barW) / 2, by = Math.max(56, L.y0 - L.radius - 44);
+      f.fillStyle = "rgba(255,255,255,0.14)";
+      f.fillRect(bx, by, barW, 8);
+      const frac = whackGame.timeLeft / WHACK_DURATION;
+      f.fillStyle = frac > 0.35 ? "#4de6e0" : "#ff4d6d";
+      f.fillRect(bx, by, barW * Math.max(0, frac), 8);
+      f.restore();
+    }
+
+    document.getElementById("btnPongGame").addEventListener("click", (e) => {
+      e.target.blur();
+      ensureAudio();
+      startPongGame();
+    });
+    document.getElementById("btnWhackGame").addEventListener("click", (e) => {
+      e.target.blur();
+      ensureAudio();
+      startWhackGame();
+    });
+
+    // =========================================================================
+    // 8. Main Loop
+    // =========================================================================
+    const nozzlePill = document.getElementById("nozzlePill");
+
+    let lastFrameTs = 0;
+    function loop(ts) {
+      const nowMs = typeof ts === "number" ? ts : performance.now();
+      if (!lastFrameTs) lastFrameTs = nowMs;
+      const dt = Math.min(0.05, Math.max(0, (nowMs - lastFrameTs) / 1000));
+      lastFrameTs = nowMs;
+
+      processWebcamFrame();
+
+      const spraying = isSpraying();
+      const canPaint = (state.inputMode === "mouse") || state.detected;
+      const anyGameActive = circleGame.active || pongGame.active || whackGame.active;
+
+      nozzlePill.textContent = spraying ? "Nozzle: Spraying" : "Nozzle: Idle";
+      nozzlePill.className = "status-pill" + (spraying ? " live" : "");
+
+      if (spraying && state.calibStep < 0 && !anyGameActive) {
+        if (!state.wasSpraying) {
+          if (tryHitUI(state.cursorX, state.cursorY)) {
+            state.uiClickLock = true;
+          } else {
+            state.uiClickLock = false;
+            pushUndo();
+            state.lastDrawX = state.cursorX;
+            state.lastDrawY = state.cursorY;
+          }
+        }
+
+        if (!state.uiClickLock && canPaint) {
+          const lx = state.lastDrawX ?? state.cursorX;
+          const ly = state.lastDrawY ?? state.cursorY;
+          const dx = state.cursorX - lx;
+          const dy = state.cursorY - ly;
+          const dist = Math.hypot(dx, dy);
+          const steps = Math.max(1, Math.ceil(dist / 6));
+
+          for (let s = 1; s <= steps; s++) {
+            const ix = lx + (dx * s) / steps;
+            const iy = ly + (dy * s) / steps;
+            paintAt(ix, iy, lx + (dx * (s - 1)) / steps, ly + (dy * (s - 1)) / steps);
+          }
+          state.lastDrawX = state.cursorX;
+          state.lastDrawY = state.cursorY;
+        }
+      } else {
+        state.lastDrawX = null;
+        state.lastDrawY = null;
+        state.uiClickLock = false;
+      }
+      state.wasSpraying = spraying;
+      updateSprayAudio(spraying && !state.uiClickLock && canPaint && state.calibStep < 0 && !anyGameActive);
+
+      stepDrips();
+
+      // Draw live reticle
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      if (circleGame.active) updateCircleGame(spraying, canPaint, dt);
+      else if (pongGame.active) updatePong(spraying, canPaint, dt);
+      else if (whackGame.active) updateWhack(spraying, canPaint, dt);
+      const r = getEffectiveRadius();
+      fxCtx.save();
+      fxCtx.strokeStyle = spraying ? "#ffffff" : (canPaint ? state.color : "rgba(255,255,255,0.28)");
+      fxCtx.lineWidth = spraying ? 2.5 : 2;
+      fxCtx.setLineDash(spraying ? [] : [5, 4]);
+      fxCtx.beginPath();
+      fxCtx.arc(state.cursorX, state.cursorY, r, 0, Math.PI * 2);
+      fxCtx.stroke();
+
+      fxCtx.fillStyle = canPaint ? state.color : "rgba(255,77,109,0.5)";
+      fxCtx.beginPath();
+      fxCtx.arc(state.cursorX, state.cursorY, 4, 0, Math.PI * 2);
+      fxCtx.fill();
+      fxCtx.restore();
+
+      requestAnimationFrame(loop);
+    }
+
+    updateTrackStatus();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

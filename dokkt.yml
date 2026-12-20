@@ -1,0 +1,22 @@
+app: iot-arcade
+stack: dockerfile
+build:
+  context: .
+  dockerfile: Dockerfile
+ports:
+  - container: 8000
+    host: 0
+domains:
+  - iot.openexplorer.xyz
+health:
+  path: /
+volumes:
+  - source: iot-arcade-data
+    target: /data
+env:
+  DATA_DIR: /data
+  PORT: "8000"
+  HOST: 0.0.0.0
+restart_policy: unless-stopped
+plugins:
+  umami: false

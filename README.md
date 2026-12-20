@@ -10,6 +10,21 @@ A browser arcade for the IoT Club: three games, a main menu and one shared leade
 
 Wiring, upload steps and troubleshooting: **[ESP32_SETUP.md](ESP32_SETUP.md)**.
 
+### Spray Wall (separate booth mode)
+
+The **Spray Wall ↗** button in the bar opens [`spray/`](spray/): a big-screen webcam spray-paint
+wall with a one-try Circle accuracy test, 20-second Whack-a-Mole, Pong vs CPU, per-game
+leaderboards and a drawing gallery. It is a separate mode with its own firmware
+([`spray/firmware_spray_button.ino`](spray/firmware_spray_button.ino), external button on GPIO 26,
+BLE name `IoT-SprayCan`) rather than a joystick/gyro cabinet.
+
+For the gallery upload + shared leaderboard run the bundled server (GitHub Pages is static, so
+those fall back to browser-local storage there):
+
+    python3 server.py    # from the repo root: arcade at /, Spray Wall at /spray/
+
+See [`spray/README.md`](spray/README.md).
+
 ## Controls
 
 | | Choose | Select | Pause menu (in a game) | Back |
@@ -41,13 +56,18 @@ In the repository: **Settings > Pages > Deploy from a branch > `main`, `/ (root)
 
 ## Scoring and leaderboard
 
-Every game is worth up to 1000 points, and one table adds each player's best in all three (max 3000).
+Every game is worth up to 1000 points, and one table adds each player's best in all six — the three arcade cabinets plus the three Spray Wall games (max 6000). The pilot name + ID and high-score table are shared with `spray/` through the same browser storage (`iot-arcade-pilot`, `iot-arcade-scores`).
 
 | Game | Points | 1000 points at |
 |---|---|---|
 | Quickdraw | (650 - average ms) x 2 | 150 ms or faster |
 | Capy Hop | reeds passed x 40 | 25 reeds |
 | Nova Squadron | score / 10 | 10,000 |
+| Spray · Circle | accuracy % x 10 | 100% |
+| Spray · Whack | hits x 50 | 20 hits |
+| Spray · Pong | win points = 1000 - seconds x 12 - conceded x 60 (min 50) | fastest 5-0 win |
+
+Spray Wall also posts those 0–1000 points to the shared online leaderboard (`/api/leaderboard`) shown in the Spray Wall **Leaderboard** modal (with a **Pilots** tab for the combined arcade table) and on the gallery page.
 
 The rules are at the top of [js/scores.js](js/scores.js). Scores are saved in the browser, so each computer has its own table. A shared online one would need a database service.
 

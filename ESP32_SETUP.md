@@ -74,6 +74,22 @@ The board takes the resting position of the stick and gyro as the centre when yo
 
 If tilting moves the wrong way, change `TILT_FLIP_X`, `TILT_FLIP_Y` or `TILT_SWAP` near the top of the sketch.
 
+## Spray Wall firmware (different sketch)
+
+The Spray Wall mode (`spray/`) uses its own single-button sketch,
+`spray/firmware_spray_button.ino`, advertised as **IoT-SprayCan**:
+
+| Part | Classic ESP32 |
+|---|---|
+| Push button | one leg -> GPIO 26, opposite leg -> GND (internal pull-up, no resistor) |
+| Status LED | on-board GPIO 2 (slow blink = advertising, solid = connected) |
+
+It does not need the joystick or gyro. Flash either this sketch or `quickdraw.ino` on a board —
+one board cannot advertise both names at once. Short tactile-button legs do not grip breadboard
+holes or female jumpers; solder two jumper wires to diagonal legs, use alligator clips, or use a
+4-pin long-leg / panel-mount arcade button. The four legs are paired internally: wire across
+different sides.
+
 ## Battery power
 
 Never connect a LiPo to the 3V3 pin: a full cell is 4.2 V. Use a TP4056 charger with protection.

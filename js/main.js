@@ -104,7 +104,7 @@ function finishGame() {
     const earned = Scores.points(meta.id, game.score);
     Scores.add(meta.id, { name: pilot.name, id: pilot.id, score: game.score, ...game.extra });
     game.result = `${earned} / 1000 points  (${game.raw || game.result})`;
-    state.saved = `Your total: ${Scores.player(pilot.id).total} / 3000`;
+    state.saved = `Your total: ${Scores.player(pilot.id).total} / 6000`;
   }
   Sound.select();
   go('over');
@@ -231,22 +231,26 @@ function drawList() {
 
 // one table: each player's best in every game, and the total
 function drawBoard() {
-  text(ctx, 'HIGH SCORES', W / 2, 50, 40, COLORS.accent);
-  const columns = [['Quickdraw', 520], ['Capy Hop', 640], ['Nova', 750], ['Total', 870]];
-  text(ctx, 'Player', 110, 100, 16, COLORS.dim, 'left');
-  text(ctx, 'ID', 300, 100, 16, COLORS.dim, 'left');
-  columns.forEach(([label, x]) => text(ctx, label, x, 100, 16, COLORS.cool, 'right'));
+  text(ctx, 'HIGH SCORES', W / 2, 46, 38, COLORS.accent);
+  // six games (three arcade + three Spray Wall) plus the total
+  const columns = [['Quick', 438], ['Hop', 506], ['Nova', 574], ['Circle', 648], ['Whack', 726], ['Pong', 798], ['Total', 900]];
+  text(ctx, 'Player', 44, 94, 14, COLORS.dim, 'left');
+  text(ctx, 'ID', 176, 94, 14, COLORS.dim, 'left');
+  columns.forEach(([label, x]) => text(ctx, label, x, 94, 14, COLORS.cool, 'right'));
+  const ids = ['quickdraw', 'lantern', 'nova', 'circle', 'whack', 'pong'];
   const rows = Scores.table().slice(0, 10);
   if (!rows.length) text(ctx, 'No scores yet. Play a game to set the first one.', W / 2, H / 2, 22, COLORS.dim);
   rows.forEach((row, i) => {
-    const y = 134 + i * 34;
-    text(ctx, `${i + 1}.`, 92, y, 20, COLORS.dim, 'right');
-    text(ctx, row.name, 110, y, 20, COLORS.text, 'left');
-    text(ctx, row.id, 300, y, 18, COLORS.dim, 'left');
-    GAMES.forEach((game, g) => text(ctx, String(row.best[game.id] ?? '-'), columns[g][1], y, 20, COLORS.text, 'right'));
-    text(ctx, String(row.total), columns[3][1], y, 22, COLORS.accent, 'right');
+    const y = 128 + i * 34;
+    text(ctx, `${i + 1}.`, 34, y, 18, COLORS.dim, 'right');
+    text(ctx, row.name, 44, y, 17, COLORS.text, 'left');
+    text(ctx, row.id, 176, y, 15, COLORS.dim, 'left');
+    ids.forEach((id, g) => {
+      text(ctx, String(row.best[id] ?? '-'), columns[g][1], y, 16, COLORS.text, 'right');
+    });
+    text(ctx, String(row.total), columns[6][1], y, 19, COLORS.accent, 'right');
   });
-  text(ctx, 'Each game is worth up to 1000.  Select, Back or the ESP32 button: main menu', W / 2, H - 22, 16, COLORS.dim);
+  text(ctx, 'Each game is worth up to 1000 (max 6000).  Select, Back or the ESP32 button: main menu', W / 2, H - 22, 16, COLORS.dim);
 }
 
 function frame(dt) {

@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AUS IoT Club — Spray Wall Gallery</title>
+  <style>
+    :root {
+      --bg: #05080e;
+      --bg2: #0a111c;
+      --panel: #0c1522;
+      --text: #eef7f7;
+      --muted: #8ea3b0;
+      --accent: #4de6e0;
+      --ember: #ff7a45;
+      --lime: #b8f24d;
+      --line: rgba(255, 255, 255, 0.10);
+      --line-strong: rgba(255, 255, 255, 0.2);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(900px 500px at 85% -5%, rgba(77, 230, 224, 0.16), transparent 60%),
+        radial-gradient(700px 450px at -10% 30%, rgba(255, 122, 69, 0.12), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    .wrap { max-width: 1440px; margin: 0 auto; padding: 0 28px; }
+
+    /* ---------- top bar ---------- */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 28px;
+      background: rgba(5, 8, 14, 0.82);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+    .brand i {
+      width: 10px;
+      height: 10px;
+      background: var(--accent);
+      display: inline-block;
+      box-shadow: 0 0 14px var(--accent);
+    }
+    .top-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      text-decoration: none;
+      color: var(--text);
+      background: transparent;
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: border-color 0.14s, background 0.14s, color 0.14s, transform 0.1s;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #031013; }
+    .btn.primary:hover { background: #7af0eb; color: #031013; }
+
+    /* ---------- hero ---------- */
+    .hero {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 28px;
+      align-items: end;
+      padding: 54px 0 34px;
+    }
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 14px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(52px, 9.5vw, 148px);
+      line-height: 0.84;
+      letter-spacing: -0.045em;
+      font-weight: 900;
+    }
+    h1 .outline {
+      color: transparent;
+      -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.55);
+    }
+    h1 em {
+      font-style: normal;
+      color: var(--ember);
+    }
+    .hero-side { padding-bottom: 8px; }
+    .hero-side p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.65;
+      max-width: 44ch;
+    }
+    .stats { display: flex; gap: 26px; flex-wrap: wrap; }
+    .stat strong {
+      display: block;
+      font-size: 34px;
+      line-height: 1;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+    .stat span {
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* ---------- leaderboard strip ---------- */
+    .scores {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 34px;
+    }
+    .score-card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.01));
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px 18px;
+    }
+    .score-card h3 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 0 10px;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 800;
+    }
+    .score-card h3 b { color: var(--accent); font-weight: 800; }
+    .score-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 5px 0;
+      font-size: 13px;
+      border-top: 1px solid var(--line);
+    }
+    .score-row:first-of-type { border-top: none; }
+    .score-row .who { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .score-row .who small { color: var(--muted); margin-left: 6px; font-size: 10px; }
+    .score-row .pts { font-weight: 800; color: var(--lime); font-variant-numeric: tabular-nums; }
+    .score-empty { color: var(--muted); font-size: 12px; padding: 6px 0; }
+
+    /* ---------- gallery toolbar ---------- */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 18px 0;
+      border-top: 1px solid var(--line);
+      margin-bottom: 6px;
+    }
+    .toolbar h2 {
+      margin: 0;
+      font-size: 13px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+    .toolbar .meta { color: var(--muted); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }
+    .toolbar-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+    #status {
+      display: none;
+      margin: 18px 0 24px;
+      padding: 18px 20px;
+      border: 1px dashed var(--line-strong);
+      border-radius: 12px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.65;
+    }
+    #status.show { display: block; }
+    #status code { color: var(--accent); }
+
+    /* ---------- gallery masonry ---------- */
+    #grid {
+      columns: 4 280px;
+      column-gap: 16px;
+      padding-bottom: 20px;
+    }
+    .card {
+      position: relative;
+      break-inside: avoid;
+      margin: 0 0 16px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      transition: border-color 0.16s, transform 0.16s, box-shadow 0.16s;
+    }
+    .card:hover {
+      border-color: var(--accent);
+      transform: translateY(-3px);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    }
+    .card .idx {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 2;
+      padding: 3px 8px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      color: var(--text);
+      background: rgba(5, 8, 14, 0.72);
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      backdrop-filter: blur(6px);
+    }
+    .card button.thumb {
+      all: unset;
+      display: block;
+      cursor: zoom-in;
+      width: 100%;
+      line-height: 0;
+      background: #03060b;
+    }
+    .card img {
+      display: block;
+      width: 100%;
+      height: auto;
+      transition: transform 0.25s ease;
+    }
+    .card:hover img { transform: scale(1.015); }
+    .card figcaption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 13px;
+      border-top: 1px solid var(--line);
+    }
+    .card .name {
+      font-weight: 800;
+      font-size: 14px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card .when {
+      flex: none;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    #empty {
+      column-span: all;
+      padding: 80px 20px;
+      text-align: center;
+      border: 1px dashed var(--line-strong);
+      border-radius: 16px;
+      color: var(--muted);
+      line-height: 1.8;
+      font-size: 14px;
+    }
+    #empty strong { color: var(--text); font-size: 18px; display: block; margin-bottom: 4px; }
+
+    /* ---------- lightbox ---------- */
+    #lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(2, 4, 8, 0.93);
+      backdrop-filter: blur(8px);
+    }
+    #lightbox.open { display: flex; }
+    #lightbox .frame {
+      width: min(1240px, 96vw);
+      max-height: 94vh;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    #lightbox .stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #lightbox img {
+      display: block;
+      max-width: 100%;
+      max-height: 76vh;
+      border: 1px solid var(--line-strong);
+      border-radius: 12px;
+      background: #03060b;
+    }
+    .lb-nav {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid var(--line-strong);
+      background: rgba(5, 8, 14, 0.75);
+      color: var(--text);
+      font-size: 20px;
+      cursor: pointer;
+    }
+    .lb-nav:hover { border-color: var(--accent); color: var(--accent); }
+    #lbPrev { left: 10px; }
+    #lbNext { right: 10px; }
+    #lightbox .bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    #lightbox .bar .title { font-weight: 800; font-size: 18px; }
+    #lightbox .bar .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      z-index: 60;
+      display: none;
+      padding: 10px 18px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #031013;
+      background: var(--accent);
+      border-radius: 999px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+    footer {
+      border-top: 1px solid var(--line);
+      margin-top: 20px;
+      padding: 22px 0 40px;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    @media (max-width: 860px) {
+      .hero { grid-template-columns: 1fr; gap: 22px; padding-top: 36px; }
+      .scores { grid-template-columns: 1fr; }
+      .wrap { padding: 0 18px; }
+      .topbar { padding: 12px 18px; }
+      h1 { font-size: clamp(48px, 15vw, 96px); }
+    }
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style id="retro-theme">
+    :root {
+      --bg: #04060d;
+      --bg2: #0a1020;
+      --panel: #0a1020;
+      --text: #e6ecff;
+      --muted: #8d9ac0;
+      --accent: #ffb238;
+      --ember: #4fe3ff;
+      --lime: #7dffb0;
+      --line: rgba(120, 170, 255, 0.16);
+      --line-strong: rgba(120, 170, 255, 0.32);
+    }
+    body {
+      font-family: Rajdhani, system-ui, sans-serif;
+      font-size: 17px;
+      background:
+        radial-gradient(820px 460px at 84% -6%, rgba(17, 60, 120, 0.4), transparent 62%),
+        radial-gradient(700px 460px at -8% 30%, rgba(110, 40, 120, 0.22), transparent 62%),
+        #04060d;
+    }
+    .topbar { background: rgba(4, 6, 13, 0.86); border-bottom-color: var(--line); }
+    .brand, .btn, .eyebrow, .toolbar h2, .score-card h3, .stat span, .card .when, footer { font-family: Orbitron, monospace; }
+    .brand { color: var(--text); letter-spacing: 0.14em; }
+    .brand i { background: var(--accent); box-shadow: 0 0 14px var(--accent); }
+    .btn { font-size: 10px; letter-spacing: 0.1em; border-radius: 8px; border-color: var(--line-strong); }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #1a1000; box-shadow: 0 0 18px rgba(255, 178, 56, 0.25); }
+    .btn.primary:hover { background: #ffc35e; color: #1a1000; }
+    .eyebrow { color: var(--ember); }
+    h1 { font-family: Orbitron, monospace; letter-spacing: -0.02em; line-height: 0.9; }
+    h1 .outline { -webkit-text-stroke: 1.5px rgba(230, 236, 255, 0.55); }
+    h1 em { color: var(--accent); text-shadow: 0 0 30px rgba(255, 178, 56, 0.4); }
+    .hero-side p { font-size: 17px; color: var(--muted); }
+    .stat strong { font-family: Orbitron, monospace; color: var(--accent); font-size: 30px; }
+    .score-card { background: rgba(10, 16, 32, 0.88); border-color: var(--line); border-radius: 12px; }
+    .score-card h3 { color: var(--ember); font-size: 10px; }
+    .score-card h3 b { color: var(--accent); }
+    .score-row { font-size: 16px; border-top-color: var(--line); }
+    .score-row .pts { font-family: Orbitron, monospace; font-size: 13px; color: var(--lime); }
+    .toolbar { border-top-color: var(--line); }
+    .toolbar h2 { color: var(--text); font-size: 12px; }
+    .toolbar .meta { font-family: Orbitron, monospace; font-size: 9px; color: var(--muted); }
+    .card { background: var(--panel); border-color: var(--line); border-radius: 12px; }
+    .card:hover { border-color: var(--accent); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 22px rgba(255, 178, 56, 0.12); }
+    .card .idx { font-family: Orbitron, monospace; color: var(--accent); border-color: var(--line-strong); background: rgba(4, 6, 13, 0.8); border-radius: 6px; }
+    .card figcaption { border-top-color: var(--line); }
+    .card .name { font-size: 17px; }
+    .card .when { font-size: 9px; }
+    #lightbox { background: rgba(4, 6, 13, 0.94); }
+    #lightbox img { border-color: var(--line-strong); border-radius: 10px; }
+    .lb-nav { border-color: var(--line-strong); background: rgba(10, 16, 32, 0.85); color: var(--accent); border-radius: 8px; font-family: Orbitron, monospace; }
+    .lb-nav:hover { border-color: var(--accent); color: var(--accent); }
+    #lightbox .bar .title { font-family: Orbitron, monospace; color: var(--accent); }
+    #lightbox .bar .sub { color: var(--muted); font-size: 14px; }
+    #toast { font-family: Orbitron, monospace; font-size: 11px; background: var(--accent); color: #1a1000; border-radius: 8px; }
+    #empty { border-color: var(--line-strong); border-radius: 12px; font-size: 17px; }
+    footer { border-top-color: var(--line); font-size: 9px; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand"><i></i> AUS IoT Club · Week of Welcome</div>
+    <div class="top-actions">
+      <a class="btn" href="../">Arcade</a>
+      <a class="btn" href="./">← Spray Wall</a>
+      <button class="btn primary" id="btnRefresh" type="button">Refresh</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Live from the booth</div>
+        <h1>SPRAY<br /><span class="outline">WALL</span> <em>GALLERY</em></h1>
+      </div>
+      <div class="hero-side">
+        <p>Every drawing sprayed at the booth and saved to the wall. Move the LED, hold the trigger, make something worth framing.</p>
+        <div class="stats">
+          <div class="stat"><strong id="statCount">–</strong><span>Drawings</span></div>
+          <div class="stat"><strong id="statTop">–</strong><span>Best circle pts</span></div>
+          <div class="stat"><strong id="statWhack">–</strong><span>Top whack pts</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="scores" id="scores" aria-label="Mini-game leaderboards">
+      <div class="score-card" data-game="circle">
+        <h3>Circle <b>TOP 3 · PTS</b></h3>
+        <div class="score-list"><div class="score-empty">No scores yet</div></div>
+      </div>
+      <div class="score-card" data-game="whack">
+        <h3>Whack <b>TOP 3 · PTS</b></h3>
+        <div class="score-list"><div class="score-empty">No scores yet</div></div>
+      </div>
+      <div class="score-card" data-game="pong">
+        <h3>Pong <b>TOP 3 · PTS</b></h3>
+        <div class="score-list"><div class="score-empty">No scores yet</div></div>
+      </div>
+    </section>
+
+    <div class="toolbar">
+      <h2>Wall of Fame</h2>
+      <div class="toolbar-right">
+        <span class="meta" id="count">Loading…</span>
+        <span class="meta">Live · refreshes every 8s</span>
+      </div>
+    </div>
+    <div id="status"></div>
+
+    <section id="grid" aria-live="polite">
+      <div id="empty">
+        <strong>No drawings yet.</strong>
+        Open the spray wall, draw something, then press <strong>Save to Gallery</strong>.
+      </div>
+    </section>
+
+    <footer>
+      <span>AUS IoT Club · Digital Spray Wall</span>
+      <span>Gallery API: <code>server.py</code></span>
+    </footer>
+  </div>
+
+  <div id="lightbox" role="dialog" aria-modal="true" aria-label="Drawing preview">
+    <div class="frame">
+      <div class="stage">
+        <button class="lb-nav" id="lbPrev" type="button" aria-label="Previous drawing">‹</button>
+        <img id="lbImg" alt="" />
+        <button class="lb-nav" id="lbNext" type="button" aria-label="Next drawing">›</button>
+      </div>
+      <div class="bar">
+        <div>
+          <div class="title" id="lbTitle"></div>
+          <div class="sub" id="lbSub"></div>
+        </div>
+        <div class="top-actions">
+          <a class="btn" id="lbOpen" href="#" target="_blank" rel="noopener">Open PNG</a>
+          <button class="btn primary" id="lbClose" type="button">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="toast"></div>
+
+  <script>
+    const grid = document.getElementById("grid");
+    const statusEl = document.getElementById("status");
+    const countEl = document.getElementById("count");
+    const lightbox = document.getElementById("lightbox");
+    const lbImg = document.getElementById("lbImg");
+    const lbTitle = document.getElementById("lbTitle");
+    const lbSub = document.getElementById("lbSub");
+    const lbOpen = document.getElementById("lbOpen");
+    const toastEl = document.getElementById("toast");
+    let knownIds = new Set();
+    let firstLoad = true;
+    let toastTimer = null;
+    let items = [];
+    let lbIndex = -1;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.style.display = "block";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastEl.style.display = "none"; }, 3000);
+    }
+
+    function formatWhen(ms) {
+      const d = new Date(ms);
+      if (Number.isNaN(d.getTime())) return "";
+      const now = new Date();
+      const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      if (d.toDateString() === now.toDateString()) return "Today " + time;
+      return d.toLocaleDateString([], { day: "numeric", month: "short" }) + " " + time;
+    }
+
+    function showLightboxAt(i) {
+      if (!items.length) return;
+      lbIndex = (i + items.length) % items.length;
+      const item = items[lbIndex];
+      lbImg.src = item.url;
+      lbImg.alt = "Spray wall drawing by " + (item.title || "Guest");
+      lbTitle.textContent = item.title || "Guest";
+      lbSub.textContent = "Saved " + formatWhen(item.created) + " · " + (lbIndex + 1) + " of " + items.length;
+      lbOpen.href = item.url;
+      lightbox.classList.add("open");
+    }
+    function openLightbox(item) {
+      const i = items.findIndex((it) => it.id === item.id);
+      showLightboxAt(i >= 0 ? i : 0);
+    }
+    function closeLightbox() {
+      lightbox.classList.remove("open");
+      lbImg.src = "";
+      lbIndex = -1;
+    }
+    document.getElementById("lbClose").addEventListener("click", closeLightbox);
+    document.getElementById("lbPrev").addEventListener("click", (e) => { e.stopPropagation(); showLightboxAt(lbIndex - 1); });
+    document.getElementById("lbNext").addEventListener("click", (e) => { e.stopPropagation(); showLightboxAt(lbIndex + 1); });
+    lightbox.addEventListener("click", (e) => { if (e.target === lightbox) closeLightbox(); });
+    window.addEventListener("keydown", (e) => {
+      if (!lightbox.classList.contains("open")) return;
+      if (e.key === "Escape") closeLightbox();
+      else if (e.key === "ArrowLeft") showLightboxAt(lbIndex - 1);
+      else if (e.key === "ArrowRight") showLightboxAt(lbIndex + 1);
+    });
+
+    function render(newItems, full) {
+      items = newItems;
+      const empty = document.getElementById("empty");
+      const existing = grid.querySelectorAll(".card");
+      existing.forEach((c) => c.remove());
+
+      countEl.textContent = items.length + (items.length === 1 ? " drawing" : " drawings");
+      document.getElementById("statCount").textContent = items.length;
+      if (!items.length) {
+        if (empty) empty.style.display = "block";
+        return;
+      }
+      if (empty) empty.style.display = "none";
+
+      items.forEach((item, idx) => {
+        const fig = document.createElement("figure");
+        fig.className = "card";
+
+        const badge = document.createElement("span");
+        badge.className = "idx";
+        badge.textContent = "#" + String(items.length - idx).padStart(2, "0");
+
+        const thumb = document.createElement("button");
+        thumb.type = "button";
+        thumb.className = "thumb";
+        thumb.title = "View full size";
+        const img = document.createElement("img");
+        img.loading = "lazy";
+        img.decoding = "async";
+        img.src = item.url;
+        img.alt = "Spray wall drawing by " + (item.title || "Guest");
+        thumb.appendChild(img);
+        thumb.addEventListener("click", () => openLightbox(item));
+
+        const cap = document.createElement("figcaption");
+        const name = document.createElement("span");
+        name.className = "name";
+        name.textContent = item.title || "Guest";
+        const when = document.createElement("span");
+        when.className = "when";
+        when.textContent = formatWhen(item.created);
+        cap.appendChild(name);
+        cap.appendChild(when);
+
+        fig.appendChild(badge);
+        fig.appendChild(thumb);
+        fig.appendChild(cap);
+        grid.appendChild(fig);
+      });
+    }
+
+    function renderScores(games) {
+      let topCircle = 0, topWhack = 0;
+      document.querySelectorAll(".score-card").forEach((card) => {
+        const game = card.dataset.game;
+        const list = card.querySelector(".score-list");
+        const rows = Array.isArray(games?.[game]) ? games[game] : [];
+        list.innerHTML = "";
+        if (!rows.length) {
+          list.innerHTML = '<div class="score-empty">No scores yet</div>';
+        } else {
+          rows.slice(0, 3).forEach((it, i) => {
+            const row = document.createElement("div");
+            row.className = "score-row";
+            const who = document.createElement("span");
+            who.className = "who";
+            who.textContent = (i + 1) + ". " + (it.name || "Guest");
+            if (it.meta) {
+              const small = document.createElement("small");
+              small.textContent = it.meta;
+              who.appendChild(small);
+            }
+            const pts = document.createElement("span");
+            pts.className = "pts";
+            pts.textContent = String(it.score);
+            row.append(who, pts);
+            list.appendChild(row);
+          });
+        }
+        if (game === "circle" && rows[0]) topCircle = rows[0].score;
+        if (game === "whack" && rows[0]) topWhack = rows[0].score;
+      });
+      document.getElementById("statTop").textContent = topCircle ? String(topCircle) : "–";
+      document.getElementById("statWhack").textContent = topWhack ? String(topWhack) : "–";
+    }
+
+    async function loadScores() {
+      try {
+        const res = await fetch("/api/leaderboard", { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        renderScores(data.games || {});
+      } catch { /* static hosting / offline: no shared scores */ }
+    }
+
+    async function load(manual) {
+      try {
+        const res = await fetch("/api/gallery", { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        const list = Array.isArray(data.items) ? data.items : [];
+        const newOnes = list.filter((it) => !knownIds.has(it.id));
+        if (!firstLoad && newOnes.length) showToast(newOnes.length + " new drawing" + (newOnes.length > 1 ? "s" : "") + " added!");
+        knownIds = new Set(list.map((it) => it.id));
+        firstLoad = false;
+        statusEl.classList.remove("show");
+        render(list, true);
+        loadScores();
+        if (manual) showToast("Gallery refreshed");
+      } catch (err) {
+        if (firstLoad) {
+          statusEl.classList.add("show");
+          statusEl.innerHTML =
+            "Could not reach <code>/api/gallery</code> (" + String(err.message || err) + ").<br />" +
+            "Start the site with <code>python3 server.py</code> from <code>digital-spray-simple/</code>, " +
+            "then open <code>http://localhost:8000/gallery</code>.";
+          countEl.textContent = "Offline";
+        } else if (manual) {
+          showToast("Could not refresh gallery");
+        }
+      }
+    }
+
+    document.getElementById("btnRefresh").addEventListener("click", () => load(true));
+    load(false);
+    setInterval(() => { if (!document.hidden) load(false); }, 8000);
+  </script>
+</body>
+</html>
