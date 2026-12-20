@@ -88,7 +88,7 @@ Set the boost to 5 V before connecting the board. Switch the battery off before 
 
 | Problem | Try |
 |---|---|
-| No port in the Arduino IDE | Use a data USB cable. Some boards need the CP210x or CH340 USB driver. |
+| No port in the Arduino  IDE | Use a data USB cable. Some boards need the CP210x or CH340 USB driver. |
 | Serial Monitor is blank on a C3 | Enable **USB CDC On Boot** and upload again. |
 | `esp32game` isn't in the list | Check the Serial Monitor says Bluetooth ready. Disconnect other laptops or phones: only one can connect. |
 | Connected, but the click does nothing | Check the joystick SW wire. The Serial Monitor shows `-> BTN DOWN` on each click. |
