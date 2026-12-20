@@ -362,6 +362,16 @@ const capyChomp = (() => {
     { e: '#d9c93a', f: '#8a7d1c', l: '#f6f0a0' },
     { e: '#c079e8', f: '#7a3fa0', l: '#e8c8ff' },
   ];
+  const DEATH_T = 2.4;                                  // spin for 1.5 s, then the popup stays a moment
+  // the popup photo, shrunk to a small canvas and drawn back up without smoothing so it is pixelated too
+  const guy = { img: new Image(), pix: document.createElement('canvas'), ready: false };
+  guy.pix.width = 72;
+  guy.pix.height = 72;
+  guy.img.onload = () => {
+    guy.pix.getContext('2d').drawImage(guy.img, 0, 0, 72, 72);
+    guy.ready = true;
+  };
+  guy.img.src = 'assets/chomp-lose.webp';
   const wrapX = (x) => (x + COLS) % COLS;               // the side tunnel
   const tileAt = (x, y) => (y < 0 || y >= ROWS ? '#' : CHOMP_MAP[y][wrapX(x)]);
   const walk = (x, y, door = false) => {
@@ -562,8 +572,10 @@ const capyChomp = (() => {
           player.want = [-y, x];
         }
       }
+      // ESP32 tilt or stick: lean left, right, forward (up) or back (down). A gentle lean is enough,
+      // the stronger lean wins on a diagonal, and levelling the board keeps the capybara going.
       const { x, y } = Input.axes;
-      if (Input.stick && Math.max(Math.abs(x), Math.abs(y)) > 0.6) {
+      if (Input.stick && Math.max(Math.abs(x), Math.abs(y)) > 0.3) {
         player.want = Math.abs(x) > Math.abs(y) ? [Math.sign(x), 0] : [0, Math.sign(y)];
       }
       const [wx, wy] = player.want;
@@ -624,7 +636,7 @@ const capyChomp = (() => {
     const popup = (x, y, txt) => popups.push({ x, y, txt, t: 1.1 });
     function die() {
       phase = 'dying';
-      timer = 1.5;
+      timer = DEATH_T;
       Sound.die();
     }
     function nextLevel() {
@@ -748,7 +760,7 @@ const capyChomp = (() => {
         spr(ctx, rows, cx, cy, px, PALETTE, flip);
         return;
       }
-      const k = 1 - timer / 1.5;
+      const k = Math.min(1, (DEATH_T - timer) / 1.5);
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(k * Math.PI * 4);
@@ -817,13 +829,27 @@ const capyChomp = (() => {
           wrapped(OX + (gx(g) + 0.5) * T, (x) => drawGhost(ctx, g, x, OY + (gy(g) + 0.5) * T + bob, t));
         }
       }
-      if (phase !== 'dying' || timer > 0) {
+      if (phase !== 'dying' || DEATH_T - timer < 1.5) {
         wrapped(OX + (gx(player) + 0.5) * T, (x) => drawCapy(ctx, x, OY + (gy(player) + 0.5) * T));
       }
       ctx.restore();
 
       for (const p of popups) text(ctx, p.txt, OX + (p.x + 0.5) * T, OY + (p.y + 0.5) * T - (1.1 - p.t) * 20, 20, COLORS.cool);
       if (phase === 'ready') text(ctx, 'READY!', W / 2, OY + 11.5 * T, 28, COLORS.accent);
+
+      // lost a life: a pixelated photo pops up over the maze
+      if (phase === 'dying' && guy.ready) {
+        const into = DEATH_T - timer, grow = Math.min(1, into / 0.18), e = 1 - (1 - grow) ** 3;
+        const h = 200 * e, w = h, cx = W / 2, cy = H / 2 + 10;
+        ctx.fillStyle = '#000000a0';
+        ctx.fillRect(OX, OY, COLS * T, ROWS * T);
+        ctx.fillStyle = '#ff7ad9';
+        ctx.fillRect(cx - w / 2 - 6, cy - h / 2 - 6, w + 12, h + 12);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(guy.pix, cx - w / 2, cy - h / 2, w, h);
+        ctx.imageSmoothingEnabled = true;
+        if (e === 1) text(ctx, 'OUCH!', cx, cy - 128, 32, COLORS.accent);
+      }
 
       // side panels
       text(ctx, 'SCORE', 126, 60, 16, COLORS.dim);
@@ -833,7 +859,7 @@ const capyChomp = (() => {
       text(ctx, 'LIVES', 126, 280, 16, COLORS.dim);
       for (let i = 0; i < lives; i++) spr(ctx, CHOMP_ART.capy(false, false), 66 + i * 40, 322, 2, PALETTE, false);
 
-      const steer = Input.stick ? 'Stick or tilt: steer' : 'Arrows, WASD or D-pad: steer';
+      const steer = Input.stick ? 'Tilt or push: left, right, up, down' : 'Arrows, WASD or D-pad: steer';
       ['HOW TO PLAY', steer, 'Tap: steer towards the tap', 'ESP32 button only: turn right', '', 'Eat all the grass', 'Orange pellets: chomp the crocs', 'Yuzu fruit: bonus points'].forEach((line, i) => {
         text(ctx, line, 834, 150 + i * 30, 16, i === 0 ? COLORS.accent : COLORS.dim);
       });
