@@ -10,13 +10,16 @@ A browser arcade for the IoT Club: three games, a main menu and one shared leade
 
 Wiring, upload steps and troubleshooting: **[ESP32_SETUP.md](ESP32_SETUP.md)**.
 
-### Spray Wall (separate booth mode)
+### Spray Wall games (same portal, same pilot and high scores)
 
-The **Spray Wall ↗** button in the bar opens [`spray/`](spray/): a big-screen webcam spray-paint
-wall with a one-try Circle accuracy test, 20-second Whack-a-Mole, Pong vs CPU, per-game
-leaderboards and a drawing gallery. It is a separate mode with its own firmware
-([`spray/firmware_spray_button.ino`](spray/firmware_spray_button.ino), external button on GPIO 26,
-BLE name `IoT-SprayCan`) rather than a joystick/gyro cabinet.
+The main menu has eight cabinets in one 4 × 2 grid: **Quickdraw, Capy Hop, Nova Squadron,
+Spray Wall, Circle, Whack, Pong, Gallery**. The Spray Wall modes are embedded from [`spray/`](spray/)
+inside the same arcade shell, use the same retro theme, the same pilot name + ID check-in, and
+feed the same high-score table and leaderboard (Circle, Whack and Pong are scored 0–1000 alongside
+the other three cabinets). **Connect ESP32** accepts either the arcade joystick/gyro sketch
+(`esp32game`) or the Spray Wall single-button sketch (`IoT-SprayCan`, external button on GPIO 26;
+see [`spray/firmware_spray_button.ino`](spray/firmware_spray_button.ino)). The Gallery cabinet opens
+the saved-drawing showcase inside the portal.
 
 For the gallery upload + shared leaderboard run the bundled server (GitHub Pages is static, so
 those fall back to browser-local storage there):

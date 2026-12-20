@@ -648,6 +648,13 @@
     #pilotModal input:focus { border-color: var(--ember); box-shadow: 0 0 0 3px rgba(79, 227, 255, 0.16); }
     .pilot-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
     .pilot-actions .ctrl-btn { min-height: 40px; }
+
+    /* Embedded inside the main IoT Arcade portal iframe */
+    body.embed #btnPilot, body.embed #btnSprayMode, body.embed .game-only,
+    body.embed #btnLeaderboard, body.embed #btnGalleryLink, body.embed #btnToggleDrawer { display: none !important; }
+    body.embed #drawer { display: none !important; }
+    body.embed.mode-game #topControls { display: none !important; }
+    body.embed #hintBar { bottom: 14px; }
   </style>
 </head>
 <body class="mode-spray">
@@ -675,9 +682,9 @@
   <div id="topControls">
     <button class="ctrl-btn" id="btnPilot" title="Pilot check-in (shared with IoT Arcade)">Pilot: Check in</button>
     <button class="ctrl-btn active-mode" id="btnSprayMode" title="Back to the free spray wall">Spray Wall</button>
-    <button class="ctrl-btn ember" id="btnCircleGame" title="One-try circle accuracy test">Circle</button>
-    <button class="ctrl-btn ember" id="btnPongGame" title="Play Pong with the LED / mouse and trigger">Pong</button>
-    <button class="ctrl-btn ember" id="btnWhackGame" title="Whack-a-mole with the LED / mouse and trigger">Whack</button>
+    <button class="ctrl-btn ember game-only" id="btnCircleGame" title="One-try circle accuracy test">Circle</button>
+    <button class="ctrl-btn ember game-only" id="btnPongGame" title="Play Pong with the LED / mouse and trigger">Pong</button>
+    <button class="ctrl-btn ember game-only" id="btnWhackGame" title="Whack-a-mole with the LED / mouse and trigger">Whack</button>
     <button class="ctrl-btn" id="btnLeaderboard" title="High scores for every mini-game">Leaderboard</button>
     <button class="ctrl-btn draw-only" id="btnUndo" title="Undo last stroke (Ctrl+Z)">Undo</button>
     <button class="ctrl-btn draw-only" id="btnClear" title="Clear wall">Clear</button>
@@ -848,6 +855,12 @@
     // =========================================================================
     const BLE_SERVICE_UUID = "4fafc201-1fb5-459e-8fcc-c5c9c331914b";
     const BLE_TRIGGER_UUID = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
+
+    const QUERY = new URLSearchParams(location.search);
+    const EMBED = QUERY.get("embed") === "1";
+    const EMBED_GAME = QUERY.get("game") || "wall";
+    if (EMBED) document.body.classList.add("embed");
+    let embedPaused = false;
 
     const COLORS = [
       "#4de6e0", "#ff7a45", "#ef4444", "#facc15",
@@ -1901,6 +1914,10 @@
         circleGame.best = acc;
         localStorage.setItem("ausCircleBest", String(acc));
       }
+      if (EMBED) {
+        parent.postMessage({ type: "spray-over", game: "circle", raw: acc, meta: `${acc}% accuracy · ${s.avgDev.toFixed(1)}px avg dev` }, "*");
+        return;
+      }
       const res = await recordScore("circle", acc, `${s.avgDev.toFixed(1)}px dev · ${Math.round(s.coverage * 100)}% ring`);
       showGameModal(
         "CIRCLE ACCURACY · ONE TRY",
@@ -2300,6 +2317,10 @@
     });
     window.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
+      if (EMBED) {
+        parent.postMessage({ type: "spray-menu" }, "*");
+        return;
+      }
       if (pilotModal.classList.contains("open")) {
         document.getElementById("btnPilotCancel").click();
         return;
@@ -2391,6 +2412,10 @@
       if (won) {
         // Higher is better: win fast and concede few points.
         const pts = Math.max(50, Math.round(1000 - secs * 12 - pongGame.scoreC * 60));
+        if (EMBED) {
+          parent.postMessage({ type: "spray-over", game: "pong", raw: pts, meta: `${pongGame.scoreP}-${pongGame.scoreC} in ${secs.toFixed(0)}s` }, "*");
+          return;
+        }
         const res = await recordScore("pong", pts, `${pongGame.scoreP}-${pongGame.scoreC} in ${secs.toFixed(0)}s`);
         showGameModal(
           "YOU WIN!",
@@ -2401,6 +2426,10 @@
           startPongGame
         );
       } else {
+        if (EMBED) {
+          parent.postMessage({ type: "spray-over", game: "pong", raw: null, meta: `CPU won ${pongGame.scoreC}-${pongGame.scoreP}` }, "*");
+          return;
+        }
         showGameModal(
           "CPU WINS",
           pongGame.scoreP + " – " + pongGame.scoreC,
@@ -2642,6 +2671,10 @@
         whackGame.best = whackGame.score;
         localStorage.setItem("ausWhackBest", String(whackGame.best));
       }
+      if (EMBED) {
+        parent.postMessage({ type: "spray-over", game: "whack", raw: whackGame.score, meta: `${whackGame.hits} hits · ${whackGame.misses} missed` }, "*");
+        return;
+      }
       const res = await recordScore("whack", whackGame.score, `${whackGame.hits} hits · ${whackGame.misses} missed`);
       showGameModal(
         "TIME'S UP!",
@@ -2798,6 +2831,7 @@
 
     let lastFrameTs = 0;
     function loop(ts) {
+      if (embedPaused) { lastFrameTs = 0; requestAnimationFrame(loop); return; }
       const nowMs = typeof ts === "number" ? ts : performance.now();
       if (!lastFrameTs) lastFrameTs = nowMs;
       const dt = Math.min(0.05, Math.max(0, (nowMs - lastFrameTs) / 1000));
@@ -2873,7 +2907,26 @@
       requestAnimationFrame(loop);
     }
 
+    window.addEventListener("message", (e) => {
+      if (!EMBED) return;
+      const d = e.data || {};
+      if (d.type === "pause") embedPaused = true;
+      else if (d.type === "resume") {
+        embedPaused = false;
+        if (whackGame.target) whackGame.target.born = performance.now();
+      } else if (d.type === "spray-btn" || d.type === "esp") {
+        state.bleSpray = !!d.down;
+      }
+    });
+
     updateTrackStatus();
+    if (EMBED) {
+      document.getElementById("drawer").classList.add("hidden");
+      if (EMBED_GAME === "circle") startCircleGame();
+      else if (EMBED_GAME === "whack") startWhackGame();
+      else if (EMBED_GAME === "pong") startPongGame();
+      else enterSprayMode();
+    }
     requestAnimationFrame(loop);
   </script>
 </body>

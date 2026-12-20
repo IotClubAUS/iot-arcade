@@ -226,4 +226,10 @@ const GAMES = [
   { id: 'lantern', name: 'Capy Hop', about: 'Keep the capybara clear of the reeds.', create: lanternHop, lowWins: false, unit: '' },
   // its own page (nova/), with its own leaderboard
   { id: 'nova', name: 'Nova Squadron', about: 'Take down the armada.', href: 'nova/', lowWins: false, unit: '' },
+  // Spray Wall modes, embedded from spray/ and scored into the same high-score table
+  { id: 'spraywall', name: 'Spray Wall', about: 'Free spray painting with LED or mouse.', href: 'spray/', query: '&game=wall', noPilot: true, lowWins: false, unit: '' },
+  { id: 'circle', name: 'Circle', about: 'One-try circle accuracy test.', href: 'spray/', query: '&game=circle', lowWins: false, unit: '%' },
+  { id: 'whack', name: 'Whack', about: '20 second whack-a-mole.', href: 'spray/', query: '&game=whack', lowWins: false, unit: ' hits' },
+  { id: 'pong', name: 'Pong', about: 'Beat the CPU to 5 points.', href: 'spray/', query: '&game=pong', lowWins: false, unit: '' },
+  { id: 'gallery', name: 'Gallery', about: 'Drawings saved from the Spray Wall.', href: 'spray/gallery.html', noPilot: true, lowWins: false, unit: '' },
 ];

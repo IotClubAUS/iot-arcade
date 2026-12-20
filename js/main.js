@@ -32,11 +32,13 @@ const tellFrame = (msg) => frameEl.contentWindow?.postMessage(msg, '*');
 
 function openEmbedded(meta) {
   const esp = Input.device === 'esp32' || Input.device === 'stick' ? `&esp=1${Input.stick ? '&stick=1' : ''}` : '';
-  frameEl.src = `${meta.href}index.html?embed=1${esp}`;
+  const base = meta.href.endsWith('/') ? `${meta.href}index.html` : meta.href;
+  frameEl.src = `${base}?embed=1${meta.query || ''}${esp}`;
   frameEl.style.visibility = 'visible';
   frameEl.hidden = false;
   frameEl.focus();
   go('embed');
+  setTimeout(() => tellFrame({ type: 'spray-btn', down: Input.sprayDown }), 150);
 }
 function closeEmbedded() {
   frameEl.hidden = true;
@@ -45,24 +47,33 @@ function closeEmbedded() {
 }
 
 Input.onButton = (down) => { if (state.screen === 'embed') tellFrame({ type: 'esp', down }); };
+Input.onSpray = (down) => { if (state.screen === 'embed') tellFrame({ type: 'spray-btn', down }); };
 Input.onAxes = ({ x, y }) => { if (state.screen === 'embed') tellFrame({ type: 'stick', x, y }); };
 Input.onFlick = () => { if (state.screen === 'embed') tellFrame({ type: 'flick' }); };
 
 addEventListener('message', (e) => {
   if (frameEl.hidden || e.source !== frameEl.contentWindow) return;
-  if (e.data?.type === 'nova-menu' && state.screen === 'embed') pause();
+  if ((e.data?.type === 'nova-menu' || e.data?.type === 'spray-menu') && state.screen === 'embed') pause();
   else if (e.data?.type === 'nova-over') {
     const { score, wave, kills } = e.data;
     closeEmbedded();
     state.game = { score, extra: { wave, kills }, result: `Nova score ${score}, wave ${wave}` };
     finishGame();
+  } else if (e.data?.type === 'spray-over') {
+    const { game, raw, meta } = e.data;
+    closeEmbedded();
+    state.game = { score: raw === null || raw === undefined ? null : Number(raw), extra: { meta }, result: meta || `${state.meta?.name || 'Spray'} ${raw ?? ''}` };
+    finishGame();
   }
+});
+frameEl.addEventListener('load', () => {
+  if (state.screen === 'embed') tellFrame({ type: 'spray-btn', down: Input.sprayDown });
 });
 
 // ------------------------------------------------------------ game flow
 function start(meta) {
   state.meta = meta;
-  if (!Pilot.current) return checkIn(() => start(meta));
+  if (!meta.noPilot && !Pilot.current) return checkIn(() => start(meta));
   if (meta.href) return openEmbedded(meta);
   state.game = meta.create();
   go('game');
@@ -100,7 +111,7 @@ function finishGame() {
   const { game, meta } = state;
   const pilot = Pilot.current;
   state.saved = '';
-  if (game.score !== null) {
+  if (game.score !== null && pilot) {
     const earned = Scores.points(meta.id, game.score);
     Scores.add(meta.id, { name: pilot.name, id: pilot.id, score: game.score, ...game.extra });
     game.result = `${earned} / 1000 points  (${game.raw || game.result})`;
@@ -185,13 +196,18 @@ function updateMenu(presses) {
     if (p.device === 'pointer') {
       pick = MENU.findIndex((b) => inside(p, b));
       if (pick >= 0) state.choice = pick;
-    } else if (p.action === 'left') state.choice = (state.choice + count - 1) % count;
-    else if (p.action === 'right') state.choice = (state.choice + 1) % count;
-    else if (p.action === 'up') state.choice = state.choice >= scores ? 1 : state.choice;
-    else if (p.action === 'down') {
+    } else if (p.action === 'left' || p.action === 'right') {
+      const dir = p.action === 'right' ? 1 : -1;
+      if (state.choice < scores) state.choice = (state.choice + dir + scores) % scores;
+      else {
+        const n = count - scores, b = state.choice - scores;
+        state.choice = scores + (b + dir + n) % n;
+      }
+    } else if (p.action === 'up' || p.action === 'down') {
       // the ESP32 only has "tap = next", so it steps through everything
       if (p.device === 'esp32') state.choice = (state.choice + 1) % count;
-      else if (state.choice < scores) state.choice = state.choice === scores - 1 ? user : scores;
+      else if (state.choice < scores) state.choice = (state.choice + 4) % scores;   // 4 x 2 cabinet grid
+      else state.choice = 4 + (state.choice - scores);                              // buttons -> bottom row
     } else if (p.action === 'a') pick = state.choice;
     if (p.action === 'left' || p.action === 'right' || p.action === 'up' || p.action === 'down') Sound.move();
     if (pick === sound) toggleSound();

@@ -15,6 +15,11 @@ const Input = (() => {
     rx: '6e400002-b5a3-f393-e0a9-e50e24dcca9e',
     tx: '6e400003-b5a3-f393-e0a9-e50e24dcca9e',
   };
+  // Spray Wall firmware (single-button sketch) uses its own BLE service
+  const SPRAY = {
+    service: '4fafc201-1fb5-459e-8fcc-c5c9c331914b',
+    trigger: 'beb5483e-36e1-4688-b7f5-ea07361b26a8',
+  };
 
   let queue = [];
   const keys = new Set();
@@ -33,6 +38,9 @@ const Input = (() => {
     esp: false,            // ESP32 connected
     onStatus: () => {},
     onButton: () => {},    // raw ESP32 press (true) and release (false)
+    onSpray: () => {},     // Spray Wall ESP32 trigger (true = spraying)
+    spray: false,          // connected device is the Spray Wall button sketch
+    sprayDown: false,      // spray trigger currently held
     stick: false,          // the ESP32 has a joystick or gyro
     axes: { x: 0, y: 0 },  // where it points, -1..1
     onAxes: () => {},
@@ -124,7 +132,7 @@ const Input = (() => {
   }
 
   api.send = (cmd) => {
-    if (!api.esp) return;
+    if (!api.esp || !rx) return;
     const data = new TextEncoder().encode(cmd + '\n');
     writing = writing.then(() => rx.writeValueWithoutResponse(data)).catch(() => {});
   };
@@ -135,12 +143,42 @@ const Input = (() => {
       return;
     }
     try {
-      api.onStatus('Choose "esp32game" in the list.');
+      api.onStatus('Choose "esp32game" (joystick/gyro) or "IoT-SprayCan" (spray button) in the list.');
       const device = await navigator.bluetooth.requestDevice({
-        filters: [{ name: 'esp32game' }], optionalServices: [UUID.service],
+        filters: [{ name: 'esp32game' }, { name: 'IoT-SprayCan' }],
+        optionalServices: [UUID.service, SPRAY.service],
       });
       api.onStatus('Connecting...');
-      const service = await (await device.gatt.connect()).getPrimaryService(UUID.service);
+      const server = await device.gatt.connect();
+
+      // Spray Wall single-button sketch: one characteristic, '1' = held, '0' = released
+      if (device.name === 'IoT-SprayCan') {
+        const service = await server.getPrimaryService(SPRAY.service);
+        const trig = await service.getCharacteristic(SPRAY.trigger);
+        trig.addEventListener('characteristicvaluechanged', (e) => {
+          const dv = e.target.value;
+          if (!dv || dv.byteLength < 1) return;
+          const b = dv.getUint8(0);
+          api.sprayDown = b === 49 || b === 1;
+          api.device = 'spray';
+          api.onSpray(api.sprayDown);
+        });
+        await trig.startNotifications();
+        device.addEventListener('gattserverdisconnected', () => {
+          api.esp = false;
+          api.spray = false;
+          api.sprayDown = false;
+          api.onSpray(false);
+          api.onStatus('ESP32 Spray disconnected. Press Connect ESP32 to reconnect.');
+        }, { once: true });
+        api.esp = true;
+        api.spray = true;
+        api.stick = false;
+        api.onStatus('ESP32 Spray connected (IoT-SprayCan). Button = spray trigger.');
+        return;
+      }
+
+      const service = await server.getPrimaryService(UUID.service);
       rx = await service.getCharacteristic(UUID.rx);
       const tx = await service.getCharacteristic(UUID.tx);
       let buffer = '';
@@ -153,12 +191,14 @@ const Input = (() => {
       await tx.startNotifications();
       device.addEventListener('gattserverdisconnected', () => {
         api.esp = false;
+        api.spray = false;
         api.stick = false;
         espDownAt = 0;
         onStick(0, 0);
         api.onStatus('ESP32 disconnected. Press Connect ESP32 to reconnect.');
       }, { once: true });
       api.esp = true;
+      api.spray = false;
       api.send('HELLO');
       api.send('SENSORS');
       api.onStatus('ESP32 connected. In menus: tap = next, hold = select.');

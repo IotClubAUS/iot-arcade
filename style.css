@@ -25,9 +25,7 @@ canvas {
 
 #bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 12px; }
 
-button, #spraylink {
-  display: inline-flex;
-  align-items: center;
+button {
   min-height: 44px;
   padding: 0 16px;
   border: 1px solid #ffb238;
@@ -35,11 +33,10 @@ button, #spraylink {
   background: transparent;
   color: #ffb238;
   font: inherit;
-  text-decoration: none;
   cursor: pointer;
 }
 
-button:hover, #spraylink:hover { background: #ffb23822; }
+button:hover { background: #ffb23822; }
 :focus-visible { outline: 3px solid #4fe3ff; outline-offset: 2px; }
 #status { color: #8d9ac0; }
 
