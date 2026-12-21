@@ -144,6 +144,7 @@ function listRows() {
   if (state.screen === 'settings') {
     return [
       { label: 'ESP32 setup', run: openGuide },
+      { label: 'Capy Chomp life-lost photo', on: Options.photo, run: () => { Options.toggle('photo'); Sound.select(); } },
       { label: 'Back', run: toMenu },
     ];
   }
@@ -211,6 +212,23 @@ function updateBoard(presses) {
 }
 
 // ------------------------------------------------------------ drawing
+// on/off switch: a round knob slides along a track
+const knobs = new Map();
+function drawSwitch(x, y, row, picked) {
+  const w = 56, h = 30;
+  const goal = row.on ? 1 : 0;
+  const pos = calm ? goal : (knobs.get(row.label) ?? goal) + (goal - (knobs.get(row.label) ?? goal)) * 0.3;
+  knobs.set(row.label, pos);
+  ctx.fillStyle = row.on ? COLORS.good : '#2a3350';
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, h / 2);
+  ctx.fill();
+  ctx.strokeStyle = picked ? COLORS.bg : COLORS.line;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  circle(ctx, x + 15 + pos * (w - 30), y + h / 2, 11, '#ffffff');
+}
+
 function drawList() {
   const titles = { pause: 'PAUSED', over: 'GAME OVER', settings: 'SETTINGS' };
   text(ctx, titles[state.screen], W / 2, 90, 48, COLORS.accent);
@@ -224,7 +242,9 @@ function drawList() {
     ctx.strokeStyle = on ? COLORS.accent : COLORS.line;
     ctx.lineWidth = 2;
     ctx.strokeRect(b.x, b.y, b.w, b.h);
-    text(ctx, row.label, W / 2, b.y + b.h / 2 + 1, 22, on ? COLORS.bg : COLORS.text);
+    if (row.on === undefined) return text(ctx, row.label, W / 2, b.y + b.h / 2 + 1, 22, on ? COLORS.bg : COLORS.text);
+    text(ctx, row.label, b.x + 18, b.y + b.h / 2 + 1, 20, on ? COLORS.bg : COLORS.text, 'left');
+    drawSwitch(b.x + b.w - 74, b.y + b.h / 2 - 15, row, on);
   });
   text(ctx, 'Arrows / D-pad and Enter / Cross, or click.  ESP32: tap = next, hold = select', W / 2, H - 22, 16, COLORS.dim);
 }

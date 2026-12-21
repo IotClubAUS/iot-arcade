@@ -351,6 +351,21 @@ const CHOMP_ART = {
   ],
 };
 
+// Player options, kept in the browser
+const Options = (() => {
+  const read = (key) => {
+    try { return localStorage.getItem(key) !== 'off'; } catch { return true; }   // default on
+  };
+  const state = { photo: read('iot-arcade-photo') };
+  return {
+    get photo() { return state.photo; },       // Capy Chomp: photo when a life is lost
+    toggle(name) {
+      state[name] = !state[name];
+      try { localStorage.setItem(`iot-arcade-${name}`, state[name] ? 'on' : 'off'); } catch { /* not kept */ }
+    },
+  };
+})();
+
 const capyChomp = (() => {
   const COLS = 19, ROWS = 21, T = 24, OX = (W - COLS * T) / 2, OY = 18;
   const ORDER = [[0, -1], [-1, 0], [0, 1], [1, 0]];   // up, left, down, right (also the tie-break order)
@@ -838,7 +853,7 @@ const capyChomp = (() => {
       if (phase === 'ready') text(ctx, 'READY!', W / 2, OY + 11.5 * T, 28, COLORS.accent);
 
       // lost a life: a pixelated photo pops up over the maze
-      if (phase === 'dying' && guy.ready) {
+      if (phase === 'dying' && guy.ready && Options.photo) {
         const into = DEATH_T - timer, grow = Math.min(1, into / 0.18), e = 1 - (1 - grow) ** 3;
         const h = 200 * e, w = h, cx = W / 2, cy = H / 2 + 10;
         ctx.fillStyle = '#000000a0';
