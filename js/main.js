@@ -1,7 +1,7 @@
 // Full-viewport IoT Arcade shell: persistent top bar (ESP32, Camera, Pilot, Gallery, Scores)
 // + responsive 4x2 game menu + canvas games (Quickdraw, Capy Hop, Capy Chomp) + embedded games.
 // Arcade version shown at the bottom right of Settings. Add 0.1 here each time you release an update.
-const APP_VERSION = '0.4';
+const APP_VERSION = '0.5';
 document.getElementById('app-version').textContent = `v${APP_VERSION}`;
 
 const stageEl = document.getElementById('stage');
@@ -166,11 +166,13 @@ function closeEmbedded() {
   canvas.focus();
 }
 
-Input.onButton = (down) => { if (state.screen === 'embed') tellFrame({ type: 'esp', down }); };
+Input.onButton = (down) => { ledOn = down; if (state.screen === 'embed') tellFrame({ type: 'esp', down }); };
 Input.onSpray = (down) => { if (state.screen === 'embed') tellFrame({ type: 'spray-btn', down }); };
 Input.onAxes = ({ x, y }) => { if (state.screen === 'embed') tellFrame({ type: 'stick', x, y }); };
 Input.onFlick = () => { if (state.screen === 'embed') tellFrame({ type: 'flick' }); };
-Camera.onLed = (payload) => { if (state.screen === 'embed') tellFrame({ type: 'led', ...payload }); };
+// the camera only steers while the button is held (the LED is on); otherwise the gyro moves the cursor
+let ledOn = false;
+Camera.onLed = (payload) => { if (state.screen === 'embed' && ledOn) tellFrame({ type: 'led', ...payload }); };
 
 addEventListener('message', (e) => {
   if (frameEl.hidden || e.source !== frameEl.contentWindow) return;
@@ -213,6 +215,7 @@ function openGallery() {
 }
 
 function pause() {
+  if (state.meta?.id === 'whack') return;   // Whack cannot be paused
   if (state.meta?.id === 'gallery') return toMenu();
   state.back = state.screen;
   if (state.back === 'embed') {

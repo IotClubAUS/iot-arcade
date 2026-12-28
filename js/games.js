@@ -253,7 +253,7 @@ function lanternHop() {
       if (presses.some((p) => ['keyboard', 'controller', 'pointer'].includes(p.device))) steering = false;
       else if (Input.stick && (Math.abs(lean) > 0.25 || presses.some((p) => p.device === 'stick'))) steering = true;
       if (steering) {
-        // press the button to start, then jerk the board up (-y) to hop: the harder and faster the jerk,
+        // press the button to start, then jerk the board (+y) to hop: the harder and faster the jerk,
         // the bigger the hop. Gravity pulls the capybara down between jerks.
         if (presses.some((p) => p.action === 'a')) started = true;
         if (!started) return;
@@ -262,7 +262,7 @@ function lanternHop() {
         if (sent) gotJerk = true;
         jerk.push({ t, lean });
         while (jerk.length && t - jerk[0].t > 0.33) jerk.shift();
-        const drop = Math.max(...jerk.map((s) => s.lean)) - lean;   // how far -y moved in the last third of a second
+        const drop = lean - Math.min(...jerk.map((s) => s.lean));   // how far +y moved in the last third of a second
         const power = sent ? sent.power : !gotJerk && drop > 0.22 ? Math.min(1, drop / 1.2) : 0;
         if (power && t - lastHop > 0.12) {
           lastHop = t;
@@ -315,7 +315,7 @@ function lanternHop() {
       // the turbine spins faster while climbing
       drawCapybara(ctx, X, y, Math.max(-0.3, Math.min(0.4, vy / 1400)), t * (vy < 0 ? 24 : 12));
       text(ctx, String(game.score), W / 2, 50, 48);
-      if (!started) text(ctx, Input.stick ? 'Press the button, then jerk the board up to hop' : 'Press to hop', W / 2, H / 2 + 90, 28, COLORS.accent);
+      if (!started) text(ctx, Input.stick ? 'Press the button, then jerk the board to hop' : 'Press to hop', W / 2, H / 2 + 90, 28, COLORS.accent);
     },
   };
   return game;

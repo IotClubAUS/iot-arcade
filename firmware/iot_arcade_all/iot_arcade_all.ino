@@ -37,9 +37,9 @@
  * Events sent to website:
  *   BTN DOWN / BTN UP    -> press/release (menu nav, hop, pulse, spray/hit/paddle trigger)
  *   HIT <ms>             -> Quickdraw reaction time measured on-chip
- *   AX <x> <y>           -> -100..100 steering axes. Capy Hop and Pong are steered by
- *                           the gyro tilt; every other game and the menus use the joystick
- *   JERK <1..100>        -> Capy Hop only: a quick tilt from down to up, bigger number = bigger hop
+ *   AX <x> <y>           -> -100..100 steering axes. Capy Hop, Pong, Circle, Whack and Spray Wall use
+ *                           the gyro tilt (joystick too in the last three); the rest and the menus use the joystick
+ *   JERK <1..100>        -> Capy Hop only: a quick jerk of the board, bigger number = bigger hop
  *   FLICK                -> sharp gyro flick (tilt games only)
  *
  * Arduino IDE:
@@ -88,10 +88,9 @@ const int  SCL_PIN        = 22;    // gyro SCL
 // Gyro tuning — flip if tilting moves the wrong way
 const int   GYRO_ADDR   = 0x68;
 const float TILT_FULL   = 30.0f;   // degrees of tilt for full speed
-const bool  TILT_FLIP_X = true;
+const bool  TILT_FLIP_X = false;
 const bool  TILT_FLIP_Y = true;
-// Both flips are on: with TILT_TURNS_CW = 1 and TILT_SWAP, forward tilt = -y (up), back = +y (down).
-// If an axis comes out reversed again, flip its TILT_FLIP_ setting.
+// TILT_FLIP_Y is on and TILT_FLIP_X is off. If an axis comes out reversed, flip its TILT_FLIP_ setting.
 const bool  TILT_SWAP   = true;
 const int   TILT_TURNS_CW = 1;     // turn the tilt directions this many quarter turns clockwise (0 to 3)
 const float JERK_RATE  = 2.0f;    // tilt units per second (1 unit = TILT_FULL degrees) that counts as a jerk
@@ -240,9 +239,19 @@ int shape(float value) {
   return abs(n) < 12 ? 0 : n;
 }
 
+// Spray Wall, Circle and Whack move a cursor: the gyro moves it (inverted in Spray Wall and Whack, since it is
+// a screen), the joystick still works too, and while the button is held (LED on) the website's camera
+// follows the LED instead.
+bool cursorGame() {
+  return currentMode == "spraywall" || currentMode == "circle" || currentMode == "whack";
+}
+bool invertTilt() {
+  return currentMode == "spraywall" || currentMode == "whack";
+}
+
 // These games are steered by tilting the board. Everything else, menus included, uses the joystick.
 bool tiltGame() {
-  return currentMode == "lantern" || currentMode == "pong";
+  return currentMode == "lantern" || currentMode == "pong" || cursorGame();
 }
 
 void pollSensors(unsigned long now) {
@@ -271,14 +280,15 @@ void pollSensors(unsigned long now) {
     tx = shape(TILT_FLIP_X ? -ax : ax);
     ty = shape(TILT_FLIP_Y ? -ay : ay);
 
-    // Capy Hop: a quick tilt towards -y (down to up) sends JERK <strength 1..100>; faster = bigger hop
+    // Capy Hop: a quick tilt towards +y sends JERK <strength 1..100>; faster = bigger hop
+    if (invertTilt()) { tx = -tx; ty = -ty; }
     float yNow = constrain(TILT_FLIP_Y ? -ay : ay, -2.0f, 2.0f);
     float secs = (now - prevTiltAt) / 1000.0f;
     if (currentMode == "lantern" && prevTiltAt && secs > 0) {
       float rate = (yNow - prevTiltY) / secs;   // tilt units per second, 1 unit = TILT_FULL degrees
-      if (-rate > JERK_RATE && now - lastJerk > 150) {
+      if (rate > JERK_RATE && now - lastJerk > 150) {
         lastJerk = now;
-        send("JERK " + String(constrain((int)(-rate / JERK_FULL * 100), 1, 100)));
+        send("JERK " + String(constrain((int)(rate / JERK_FULL * 100), 1, 100)));
       }
     }
     prevTiltY = yNow;
@@ -294,7 +304,7 @@ void pollSensors(unsigned long now) {
   }
 
   // pick the sensor for this game; a board missing one falls back to the other
-  bool useJoy = hasStick && (!tiltGame() || !hasGyro);
+  bool useJoy = hasStick && (!tiltGame() || !hasGyro || cursorGame());
   bool useTilt = hasGyro && (tiltGame() || !hasStick);
   int x = 0, y = 0;
   if (useJoy) { x = jx; y = jy; }
