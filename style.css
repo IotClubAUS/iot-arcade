@@ -550,3 +550,6 @@ a { color: var(--cyan); }
 .switch[aria-checked="true"] i { transform: translateX(26px); }
 .switch:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch i { transition: none; } }
+
+.cab-inputs { display: flex; gap: 6px; align-items: center; }
+.cab-icon { width: 15px; height: 15px; display: block; }

@@ -139,6 +139,30 @@ const GENRE = {
   pong: 'ARCADE VS CPU',
 };
 
+// Which ESP32 controls each game uses, shown as small icons in the bottom right of the cabinet's controls
+const INPUT_ICONS = {
+  gyro: ['Gyro (tilt the board)', '#a77bff',
+    '<g transform="rotate(-25 8 8)"><rect x="3" y="5.5" width="10" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/></g><path d="M2 12.5a7 7 0 0 0 12 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>'],
+  joystick: ['Joystick', '#ff4d6d',
+    '<circle cx="8" cy="4.5" r="3" fill="currentColor"/><rect x="7" y="6" width="2" height="5" fill="currentColor"/><rect x="3" y="11" width="10" height="3" rx="1" fill="currentColor"/>'],
+  button: ['Button (click)', '#ffd23f',
+    '<circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="3" fill="currentColor"/>'],
+};
+const GAME_INPUTS = {
+  quickdraw: ['button'],
+  lantern: ['gyro', 'button'],
+  nova: ['joystick', 'button'],
+  chomp: ['joystick'],
+  spraywall: ['joystick', 'gyro', 'button'],
+  circle: ['joystick', 'gyro', 'button'],
+  whack: ['joystick', 'gyro', 'button'],
+  pong: ['gyro', 'button'],
+};
+const inputIcons = (id) => (GAME_INPUTS[id] || []).map((k) => {
+  const [label, color, svg] = INPUT_ICONS[k];
+  return `<svg class="cab-icon" viewBox="0 0 16 16" role="img" aria-label="${label}" style="color:${color}"><title>${label}</title>${svg}</svg>`;
+}).join('');
+
 const MenuUI = (() => {
   const grid = document.getElementById('cabinet-grid');
   let cards = [];
@@ -182,7 +206,7 @@ const MenuUI = (() => {
 
       const deck = document.createElement('div');
       deck.className = 'cab-deck';
-      deck.innerHTML = '<span class="cab-joy"></span><span class="cab-btns"><i></i><i></i></span>';
+      deck.innerHTML = `<span class="cab-joy"></span><span class="cab-inputs">${inputIcons(game.id)}</span>`;
 
       const hi = document.createElement('div');
       hi.className = 'cab-hi';

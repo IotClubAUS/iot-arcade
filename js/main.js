@@ -1,7 +1,7 @@
 // Full-viewport IoT Arcade shell: persistent top bar (ESP32, Camera, Pilot, Gallery, Scores)
 // + responsive 4x2 game menu + canvas games (Quickdraw, Capy Hop, Capy Chomp) + embedded games.
 // Arcade version shown at the bottom right of Settings. Add 0.1 here each time you release an update.
-const APP_VERSION = '0.7';
+const APP_VERSION = '0.8';
 document.getElementById('app-version').textContent = `v${APP_VERSION}`;
 
 const stageEl = document.getElementById('stage');
@@ -214,8 +214,9 @@ function openGallery() {
   start({ id: 'gallery', name: 'Gallery', href: 'spray/gallery.html', noPilot: true });
 }
 
-function pause() {
+function pause(viaMenuButton = false) {
   if (state.meta?.id === 'whack') return;   // Whack cannot be paused
+  if (state.meta?.id === 'circle' && !viaMenuButton) return;   // Circle only opens its menu from the top bar Menu button
   if (state.meta?.id === 'gallery') return toMenu();
   state.back = state.screen;
   if (state.back === 'embed') {
@@ -472,7 +473,7 @@ connectBtn.addEventListener('click', (e) => {
 menuBtn.addEventListener('click', (e) => {
   e.target.blur();
   if (state.screen === 'embed' && state.meta?.id === 'gallery') toMenu();
-  else if (playing()) pause();
+  else if (playing()) pause(true);
   else if (state.screen === 'pause') resume();
   else toMenu();
 });
