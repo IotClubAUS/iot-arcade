@@ -2844,7 +2844,7 @@
 
       // Move reticle smoothly with unified ESP32 joystick/tilt (no camera needed)
       if (state.inputMode === "mouse" && (state.stickX || state.stickY)) {
-        const speed = 520;
+        const speed = 260;   // joystick cursor speed, px per second at full push
         state.cursorX = Math.max(0, Math.min(window.innerWidth, state.cursorX + state.stickX * speed * dt));
         state.cursorY = Math.max(0, Math.min(window.innerHeight, state.cursorY + state.stickY * speed * dt));
       }

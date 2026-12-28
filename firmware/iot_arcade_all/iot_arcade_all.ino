@@ -37,8 +37,9 @@
  * Events sent to website:
  *   BTN DOWN / BTN UP    -> press/release (menu nav, hop, pulse, spray/hit/paddle trigger)
  *   HIT <ms>             -> Quickdraw reaction time measured on-chip
- *   AX <x> <y>           -> -100..100 steering axes. Capy Hop, Circle, Spray Wall, Whack and Pong are steered by
+ *   AX <x> <y>           -> -100..100 steering axes. Capy Hop and Pong are steered by
  *                           the gyro tilt; every other game and the menus use the joystick
+ *   JERK <1..100>        -> Capy Hop only: a quick tilt from down to up, bigger number = bigger hop
  *   FLICK                -> sharp gyro flick (tilt games only)
  *
  * Arduino IDE:
@@ -93,6 +94,8 @@ const bool  TILT_FLIP_Y = true;
 // If an axis comes out reversed again, flip its TILT_FLIP_ setting.
 const bool  TILT_SWAP   = true;
 const int   TILT_TURNS_CW = 1;     // turn the tilt directions this many quarter turns clockwise (0 to 3)
+const float JERK_RATE  = 2.0f;    // tilt units per second (1 unit = TILT_FULL degrees) that counts as a jerk
+const float JERK_FULL  = 8.0f;    // a jerk this fast gives the biggest hop
 const float FLICK_DPS   = 220.0f;  // deg/s threshold for flick
 
 // ---------------------------------------------------------------- state
@@ -119,7 +122,8 @@ bool hasStick = false, hasGyro = false;
 int midX = 2048, midY = 2048;
 float zeroX = 0, zeroY = 0;
 int sentX = 0, sentY = 0;
-unsigned long lastSample = 0, lastSent = 0, lastFlick = 0;
+unsigned long lastSample = 0, lastSent = 0, lastFlick = 0, lastJerk = 0, prevTiltAt = 0;
+float prevTiltY = 0;
 
 // ---------------------------------------------------------------- helpers
 void writeLed(bool on) {
@@ -238,12 +242,7 @@ int shape(float value) {
 
 // These games are steered by tilting the board. Everything else, menus included, uses the joystick.
 bool tiltGame() {
-  return currentMode == "lantern" || currentMode == "spraywall" || currentMode == "circle" || currentMode == "whack" || currentMode == "pong";
-}
-
-// Whack and Spray Wall move a cursor on the screen, so their tilt is inverted
-bool invertTilt() {
-  return currentMode == "spraywall" || currentMode == "whack";
+  return currentMode == "lantern" || currentMode == "pong";
 }
 
 void pollSensors(unsigned long now) {
@@ -271,7 +270,19 @@ void pollSensors(unsigned long now) {
     if (TILT_SWAP) { float t = ax; ax = ay; ay = t; }
     tx = shape(TILT_FLIP_X ? -ax : ax);
     ty = shape(TILT_FLIP_Y ? -ay : ay);
-    if (invertTilt()) { tx = -tx; ty = -ty; }
+
+    // Capy Hop: a quick tilt towards -y (down to up) sends JERK <strength 1..100>; faster = bigger hop
+    float yNow = constrain(TILT_FLIP_Y ? -ay : ay, -2.0f, 2.0f);
+    float secs = (now - prevTiltAt) / 1000.0f;
+    if (currentMode == "lantern" && prevTiltAt && secs > 0) {
+      float rate = (yNow - prevTiltY) / secs;   // tilt units per second, 1 unit = TILT_FULL degrees
+      if (-rate > JERK_RATE && now - lastJerk > 150) {
+        lastJerk = now;
+        send("JERK " + String(constrain((int)(-rate / JERK_FULL * 100), 1, 100)));
+      }
+    }
+    prevTiltY = yNow;
+    prevTiltAt = now;
 
     // a flick only counts in the tilt games (or on a board with no joystick)
     float gx = v[4] / 65.5f, gy = v[5] / 65.5f, gz = v[6] / 65.5f;

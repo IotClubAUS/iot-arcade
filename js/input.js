@@ -110,6 +110,9 @@ const Input = (() => {
     } else if (line.startsWith('AX ')) {
       const [x, y] = line.slice(3).split(' ').map((n) => Number(n) / 100);
       onStick(x || 0, y || 0);
+    } else if (line.startsWith('JERK ')) {
+      // Capy Hop: a quick tilt from down to up, 1..100 = how hard
+      push('jerk', device, { power: Math.min(1, Math.max(0.05, (Number(line.slice(5)) || 0) / 100)) });
     } else if (line === 'FLICK') {
       api.onFlick();   // nothing plays on a flick: only the button starts games
     } else if (line === 'BTN DOWN') {

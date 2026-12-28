@@ -14,8 +14,8 @@ const Camera = (() => {
   const camLabel = document.getElementById('cam-label');
 
   const work = document.createElement('canvas');
-  work.width = 160;
-  work.height = 100;
+  work.width = 320;
+  work.height = 200;
   const wctx = work.getContext('2d', { willReadFrequently: true });
 
   let stream = null;
@@ -41,35 +41,50 @@ const Camera = (() => {
     statusEl.textContent = 'CAM ERROR';
   }
 
+  // Finds the brightest red blob. A bright LED often washes out to a pale core with a red halo, so the
+  // thresholds are loose, the strongest red pixel is the anchor, and only pixels near it are averaged
+  // (so a red shirt elsewhere in the picture does not drag the reticle away).
   function detectLed() {
     if (!active || !tracking) return;
     if (video.readyState >= 2) {
       wctx.drawImage(video, 0, 0, work.width, work.height);
       const data = wctx.getImageData(0, 0, work.width, work.height).data;
-      let sumX = 0, sumY = 0, sumW = 0;
+      const hits = [];
+      let best = null;
       for (let y = 0; y < work.height; y++) {
         for (let x = 0; x < work.width; x++) {
           const i = (y * work.width + x) * 4;
           const r = data[i], g = data[i + 1], b = data[i + 2];
           const redLead = r - Math.max(g, b);
-          if (r > 195 && redLead > 65) {
-            const w = redLead * (r / 255);
-            sumX += (work.width - 1 - x) * w;   // mirror to match preview
-            sumY += y * w;
-            sumW += w;
+          if (r > 150 && redLead > 45) {
+            const w = redLead * (r / 255) + (r > 235 ? 40 : 0);
+            hits.push(x, y, w);
+            if (!best || w > best.w) best = { x, y, w };
           }
         }
       }
-      if (sumW > 180) {
-        const tx = (sumX / sumW) / work.width;
-        const ty = (sumY / sumW) / work.height;
-        sx += (tx - sx) * 0.45;
-        sy += (ty - sy) * 0.45;
-        reticle.hidden = false;
-        reticle.style.left = `${sx * 100}%`;
-        reticle.style.top = `${sy * 100}%`;
-        onLed({ detected: true, x: sx, y: sy });
-      } else {
+      let found = false;
+      if (best && hits.length >= 3 * 3) {
+        let sumX = 0, sumY = 0, sumW = 0;
+        for (let k = 0; k < hits.length; k += 3) {
+          if (Math.abs(hits[k] - best.x) > 18 || Math.abs(hits[k + 1] - best.y) > 18) continue;
+          sumX += hits[k] * hits[k + 2];
+          sumY += hits[k + 1] * hits[k + 2];
+          sumW += hits[k + 2];
+        }
+        if (sumW > 60) {
+          found = true;
+          const tx = (work.width - 1 - sumX / sumW) / work.width;   // mirrored to match the preview
+          const ty = (sumY / sumW) / work.height;
+          sx += (tx - sx) * 0.5;
+          sy += (ty - sy) * 0.5;
+          reticle.hidden = false;
+          reticle.style.left = `${sx * 100}%`;
+          reticle.style.top = `${sy * 100}%`;
+          onLed({ detected: true, x: sx, y: sy });
+        }
+      }
+      if (!found) {
         reticle.hidden = true;
         onLed({ detected: false, x: sx, y: sy });
       }
@@ -93,7 +108,7 @@ const Camera = (() => {
       });
       video.srcObject = stream;
       await video.play().catch(() => {});
-      if (tracking) rafId = requestAnimationFrame(detectLed);
+      setTracking(true);   // follow the bright red LED as soon as the camera is on
     } catch (err) {
       showError(`Camera blocked (${err.name || err.message}). Allow permission and retry.`);
     }
