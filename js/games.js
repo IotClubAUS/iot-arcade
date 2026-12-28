@@ -251,8 +251,8 @@ function lanternHop() {
       if (presses.some((p) => ['keyboard', 'controller', 'pointer'].includes(p.device))) steering = false;
       else if (Input.stick && (Math.abs(lean) > 0.25 || presses.some((p) => p.device === 'stick'))) steering = true;
       if (steering) {
-        // lean forward to climb, back to dive; a slow sink when level keeps you steering
-        if (presses.some((p) => p.action === 'a') || Math.abs(lean) > 0.2) started = true;
+        // press the button to start, then tilt: -y climbs, +y dives. A slow sink when level keeps you steering.
+        if (presses.some((p) => p.action === 'a')) started = true;
         if (!started) return;
         vy += (lean * 380 + 40 - vy) * Math.min(1, 10 * dt);
       } else {
@@ -299,7 +299,7 @@ function lanternHop() {
       // the turbine spins faster while climbing
       drawCapybara(ctx, X, y, Math.max(-0.3, Math.min(0.4, vy / 1400)), t * (vy < 0 ? 24 : 12));
       text(ctx, String(game.score), W / 2, 50, 48);
-      if (!started) text(ctx, Input.stick ? 'Tilt forward to climb, back to dive' : 'Press to hop', W / 2, H / 2 + 90, 28, COLORS.accent);
+      if (!started) text(ctx, Input.stick ? 'Press the button to start, then tilt' : 'Press to hop', W / 2, H / 2 + 90, 28, COLORS.accent);
     },
   };
   return game;
@@ -591,7 +591,7 @@ const capyChomp = (() => {
     function readInput(presses) {
       for (const p of presses) {
         const dir = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[p.action];
-        if (dir) player.want = dir;
+        if (dir && p.device !== 'stick') player.want = dir;   // the board steers through its tilt values below
         else if (p.action === 'a' && p.device === 'pointer' && p.x !== undefined) {
           // touch or mouse: steer towards the tap
           const dx = p.x - (OX + (gx(player) + 0.5) * T), dy = p.y - (OY + (gy(player) + 0.5) * T);
@@ -602,11 +602,11 @@ const capyChomp = (() => {
           player.want = [-y, x];
         }
       }
-      // ESP32 tilt or stick: lean left, right, forward (up) or back (down). A gentle lean is enough,
-      // the stronger lean wins on a diagonal, and levelling the board keeps the capybara going.
+      // ESP32 tilt: -y is up, +y is down, +x is left, -x is right. A gentle lean is enough, the stronger
+      // lean wins on a diagonal, and levelling the board keeps the capybara going.
       const { x, y } = Input.axes;
       if (Input.stick && Math.max(Math.abs(x), Math.abs(y)) > 0.3) {
-        player.want = Math.abs(x) > Math.abs(y) ? [Math.sign(x), 0] : [0, Math.sign(y)];
+        player.want = Math.abs(x) > Math.abs(y) ? [-Math.sign(x), 0] : [0, Math.sign(y)];
       }
       const [wx, wy] = player.want;
       if ((player.dx || player.dy) && wx === -player.dx && wy === -player.dy) reverse(player);

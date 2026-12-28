@@ -111,8 +111,7 @@ const Input = (() => {
       const [x, y] = line.slice(3).split(' ').map((n) => Number(n) / 100);
       onStick(x || 0, y || 0);
     } else if (line === 'FLICK') {
-      api.onFlick();
-      if (api.mode === 'game') push('a', 'stick');   // ignored in menus, too easy to do by accident
+      api.onFlick();   // nothing plays on a flick: only the button starts games
     } else if (line === 'BTN DOWN') {
       espDownAt = performance.now();
       espMenu = false;
