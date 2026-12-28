@@ -89,7 +89,9 @@ const int   GYRO_ADDR   = 0x68;
 const float TILT_FULL   = 30.0f;   // degrees of tilt for full speed
 const bool  TILT_FLIP_X = false;
 const bool  TILT_FLIP_Y = false;
-const bool  TILT_SWAP   = false;
+// With TILT_TURNS_CW = 1 (below), TILT_SWAP = true gives: forward/back tilt on y (forward = -y = up, back = +y = down)
+// and left/right tilt on x (left = +x, right = -x). If left and right come out reversed, flip TILT_FLIP_X.
+const bool  TILT_SWAP   = true;
 const int   TILT_TURNS_CW = 1;     // turn the tilt directions this many quarter turns clockwise (0 to 3)
 const float FLICK_DPS   = 220.0f;  // deg/s threshold for flick
 
