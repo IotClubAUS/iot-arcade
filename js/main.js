@@ -363,7 +363,7 @@ function updateList(presses) {
 }
 
 function updateMenu(presses) {
-  const n = GAMES.length;   // 8 games in 4 x 2 grid
+  const n = menuGames().length;   // up to 8 games in 4 x 2 grid
   for (const p of presses) {
     if (p.device === 'pointer') continue;   // DOM buttons handle clicks
     if (p.action === 'left' || p.action === 'right') {
@@ -378,7 +378,7 @@ function updateMenu(presses) {
       Sound.move();
     } else if (p.action === 'a') {
       Sound.select();
-      return start(GAMES[state.choice]);
+      return start(menuGames()[state.choice]);
     }
   }
 }
@@ -478,11 +478,27 @@ addEventListener('visibilitychange', () => {
   if (document.hidden && state.screen === 'game') pause();
 });
 
-MenuUI.build((game, i) => {
+const pickGame = (game, i) => {
   state.choice = i;
   Sound.select();
   start(game);
-});
+};
+MenuUI.build(pickGame);
+
+// switches in the gear panel
+const optionSwitches = [...document.querySelectorAll('.switch[data-opt]')];
+const syncOptions = () => optionSwitches.forEach((sw) => sw.setAttribute('aria-checked', String(Options[sw.dataset.opt])));
+optionSwitches.forEach((sw) => sw.addEventListener('click', () => {
+  Options.toggle(sw.dataset.opt);
+  syncOptions();
+  Sound.select();
+  if (sw.dataset.opt === 'pong') {
+    state.choice = Math.min(state.choice, menuGames().length - 1);
+    MenuUI.build(pickGame);
+    MenuUI.setSelected(state.choice);
+  }
+}));
+syncOptions();
 syncPilotUi();
 syncEspUi();
 syncSoundUi();

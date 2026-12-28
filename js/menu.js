@@ -161,7 +161,7 @@ const MenuUI = (() => {
 
   function build(onPick) {
     grid.innerHTML = '';
-    cards = GAMES.map((game, i) => {
+    cards = menuGames().map((game, i) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'cab';

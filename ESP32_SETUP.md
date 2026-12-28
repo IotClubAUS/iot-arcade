@@ -62,16 +62,18 @@ Safari, Firefox and iPhones don't support Web Bluetooth.
 
 | Where | Joystick | Gyro |
 |---|---|---|
-| Menus | push to move, click to select | tilt to move |
-| Name and ID | push to move, click to type | tilt to move |
-| Quickdraw | click on DRAW | flick on DRAW |
+| Menus | push to move, click to select | not used |
+| Name and ID | push to move, click to type | not used |
+| Quickdraw | click on DRAW | not used |
 | Capy Hop | click to start | tilt forward to climb, back to dive |
 | Capy Chomp | not used | tilt left, right, forward or back |
-| Circle, Whack, Pong | click | tilt to move the reticle or paddle |
+| Whack | click | tilt to move the cursor |
+| Pong | click to serve | tilt to move the paddle |
+| Circle | push to move the reticle, click | not used |
 | Nova Squadron | push to fly, click for ion pulse | not used |
 | Spray Wall | push to move the reticle, hold click to spray | not used |
 
-The joystick flies **Nova Squadron** and draws in **Spray Wall**. Every other game is steered by tilting the board. A board that only has one of the two uses that one everywhere. The sketch picks which one to send from the game the website tells it is running, so there is nothing to switch by hand.
+**Capy Hop, Capy Chomp, Whack and Pong are steered by tilting the board.** Everything else, menus included, uses the joystick. A board with no joystick uses the gyro everywhere instead. The sketch picks which one to send from the game the website tells it is running, so there is nothing to switch by hand.
 
 Hold the joystick click for 3 seconds to pause. In Nova Squadron the guns aim and fire on their own.
 

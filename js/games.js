@@ -362,6 +362,25 @@ const CHOMP_ART = {
   ],
 };
 
+// Player options, kept in the browser (switches in the gear panel)
+const Options = (() => {
+  const state = {};
+  for (const name of ['photo', 'pong']) {
+    try { state[name] = localStorage.getItem(`iot-arcade-${name}`) !== 'off'; } catch { state[name] = true; }
+  }
+  return {
+    get photo() { return state.photo; },   // Capy Chomp: photo when a life is lost
+    get pong() { return state.pong; },     // show Pong in the menu
+    toggle(name) {
+      state[name] = !state[name];
+      try { localStorage.setItem(`iot-arcade-${name}`, state[name] ? 'on' : 'off'); } catch { /* not kept */ }
+    },
+  };
+})();
+
+// the cabinets on the menu (Pong can be switched off)
+const menuGames = () => GAMES.filter((g) => g.id !== 'pong' || Options.pong);
+
 const capyChomp = (() => {
   const COLS = 19, ROWS = 21, T = 24, OX = (W - COLS * T) / 2, OY = 18;
   const ORDER = [[0, -1], [-1, 0], [0, 1], [1, 0]];   // up, left, down, right (also the tie-break order)
@@ -849,7 +868,7 @@ const capyChomp = (() => {
       if (phase === 'ready') text(ctx, 'READY!', W / 2, OY + 11.5 * T, 28, COLORS.accent);
 
       // lost a life: a pixelated photo pops up over the maze
-      if (phase === 'dying' && guy.ready) {
+      if (phase === 'dying' && guy.ready && Options.photo) {
         const into = DEATH_T - timer, grow = Math.min(1, into / 0.18), e = 1 - (1 - grow) ** 3;
         const h = 200 * e, w = h, cx = W / 2, cy = H / 2 + 10;
         ctx.fillStyle = '#000000a0';
@@ -870,7 +889,7 @@ const capyChomp = (() => {
       text(ctx, 'LIVES', 126, 280, 16, COLORS.dim);
       for (let i = 0; i < lives; i++) spr(ctx, CHOMP_ART.capy(false, false), 66 + i * 40, 322, 2, PALETTE, false);
 
-      const steer = Input.stick ? 'Tilt or push: left, right, up, down' : 'Arrows, WASD or D-pad: steer';
+      const steer = Input.stick ? 'Tilt the board to steer' : 'Arrows, WASD or D-pad: steer';
       ['HOW TO PLAY', steer, 'Tap: steer towards the tap', 'ESP32 button only: turn right', '', 'Eat all the grass', 'Orange pellets: chomp the crocs', 'Yuzu fruit: bonus points'].forEach((line, i) => {
         text(ctx, line, 834, 150 + i * 30, 16, i === 0 ? COLORS.accent : COLORS.dim);
       });

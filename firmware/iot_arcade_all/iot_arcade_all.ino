@@ -18,10 +18,10 @@
  *
  * Pinout:
  *   Classic ESP32 DevKit:
- *     LED_PIN=2  EXT_LED_PIN=25  BTN_PIN=32 (joy SW)  ALT_BTN_PIN=26  BOOT_PIN=0
+ *     LED_PIN=2  EXT_LED_PIN=25  BTN_PIN=32 (joy SW)  ALT_BTN_PIN=26  MY_BOOT_PIN=0
  *     JOY_X_PIN=34  JOY_Y_PIN=35  SDA_PIN=21  SCL_PIN=22
  *   ESP32-C3 SuperMini:
- *     LED_PIN=8 (active LOW)  EXT_LED_PIN=-1  BTN_PIN=3 (joy SW)  ALT_BTN_PIN=-1  BOOT_PIN=9
+ *     LED_PIN=8 (active LOW)  EXT_LED_PIN=-1  BTN_PIN=3 (joy SW)  ALT_BTN_PIN=-1  MY_BOOT_PIN=9
  *     JOY_X_PIN=0  JOY_Y_PIN=1  SDA_PIN=5  SCL_PIN=6
  *
  * Commands from website (newline-delimited over BLE Nordic UART):
@@ -37,9 +37,9 @@
  * Events sent to website:
  *   BTN DOWN / BTN UP    -> press/release (menu nav, hop, pulse, spray/hit/paddle trigger)
  *   HIT <ms>             -> Quickdraw reaction time measured on-chip
- *   AX <x> <y>           -> -100..100 steering axes. Nova Squadron and Spray Wall get the joystick,
- *                           every other game gets the gyro tilt (menus accept either)
- *   FLICK                -> sharp gyro flick (Quickdraw draw, menu-less games only; ignored in Nova and Spray Wall)
+ *   AX <x> <y>           -> -100..100 steering axes. Capy Hop, Capy Chomp, Whack and Pong are steered by
+ *                           the gyro tilt; every other game and the menus use the joystick
+ *   FLICK                -> sharp gyro flick (tilt games only)
  *
  * Arduino IDE:
  *   - Board: "ESP32 Dev Module" (or "ESP32C3 Dev Module" with USB CDC On Boot)
@@ -66,7 +66,7 @@ const bool LED_ACTIVE_LOW = true;
 const int  EXT_LED_PIN    = -1;    // set a GPIO if you wire an external tracking LED
 const int  BTN_PIN        = 3;     // joystick SW
 const int  ALT_BTN_PIN    = -1;    // optional external arcade button
-const int  BOOT_PIN       = 9;     // built-in BOOT button fallback
+const int  MY_BOOT_PIN       = 9;     // built-in BOOT button fallback
 const int  JOY_X_PIN      = 0;     // joystick VRx
 const int  JOY_Y_PIN      = 1;     // joystick VRy
 const int  SDA_PIN        = 5;     // gyro SDA
@@ -77,7 +77,7 @@ const bool LED_ACTIVE_LOW = false;
 const int  EXT_LED_PIN    = 25;    // optional external red LED (+ resistor -> GND)
 const int  BTN_PIN        = 32;    // joystick SW
 const int  ALT_BTN_PIN    = 26;    // optional external arcade/spray button -> GND
-const int  BOOT_PIN       = 0;     // built-in BOOT button fallback (avoid holding at reset)
+const int  MY_BOOT_PIN       = 0;     // built-in BOOT button fallback (avoid holding at reset)
 const int  JOY_X_PIN      = 34;    // joystick VRx
 const int  JOY_Y_PIN      = 35;    // joystick VRy
 const int  SDA_PIN        = 21;    // gyro SDA
@@ -146,7 +146,7 @@ bool isSprayMode() {
 bool readAnyButton() {
   if (BTN_PIN >= 0 && digitalRead(BTN_PIN) == LOW) return true;
   if (ALT_BTN_PIN >= 0 && digitalRead(ALT_BTN_PIN) == LOW) return true;
-  if (BOOT_PIN >= 0 && digitalRead(BOOT_PIN) == LOW) return true;
+  if (MY_BOOT_PIN >= 0 && digitalRead(MY_BOOT_PIN) == LOW) return true;
   return false;
 }
 
@@ -234,9 +234,9 @@ int shape(float value) {
   return abs(n) < 12 ? 0 : n;
 }
 
-// The joystick flies Nova Squadron and paints in Spray Wall. Every other game is steered by tilting the board.
-bool joystickGame() {
-  return currentMode == "nova" || currentMode == "spraywall";
+// These games are steered by tilting the board. Everything else, menus included, uses the joystick.
+bool tiltGame() {
+  return currentMode == "lantern" || currentMode == "chomp" || currentMode == "whack" || currentMode == "pong";
 }
 
 void pollSensors(unsigned long now) {
@@ -262,19 +262,18 @@ void pollSensors(unsigned long now) {
     tx = shape(TILT_FLIP_X ? -ax : ax);
     ty = shape(TILT_FLIP_Y ? -ay : ay);
 
-    // a flick draws in Quickdraw and hops or pulses elsewhere, but not while the joystick is in use
+    // a flick only counts in the tilt games (or on a board with no joystick)
     float gx = v[4] / 65.5f, gy = v[5] / 65.5f, gz = v[6] / 65.5f;
-    if (!(joystickGame() && hasStick) && sqrtf(gx * gx + gy * gy + gz * gz) > FLICK_DPS && now - lastFlick > 400) {
+    if ((tiltGame() || !hasStick) && sqrtf(gx * gx + gy * gy + gz * gz) > FLICK_DPS && now - lastFlick > 400) {
       lastFlick = now;
       if (armed) hit();
       else send("FLICK");
     }
   }
 
-  // pick the sensor for this game; a board missing one falls back to the other, menus accept both
-  bool menus = currentMode == "menu" || currentMode == "gallery";
-  bool useJoy = hasStick && (menus || joystickGame() || !hasGyro);
-  bool useTilt = hasGyro && (menus || !joystickGame() || !hasStick);
+  // pick the sensor for this game; a board missing one falls back to the other
+  bool useJoy = hasStick && (!tiltGame() || !hasGyro);
+  bool useTilt = hasGyro && (tiltGame() || !hasStick);
   int x = 0, y = 0;
   if (useJoy) { x = jx; y = jy; }
   if (useTilt) {
@@ -411,7 +410,7 @@ void setup() {
   if (EXT_LED_PIN >= 0) pinMode(EXT_LED_PIN, OUTPUT);
   if (BTN_PIN >= 0) pinMode(BTN_PIN, INPUT_PULLUP);
   if (ALT_BTN_PIN >= 0) pinMode(ALT_BTN_PIN, INPUT_PULLUP);
-  if (BOOT_PIN >= 0) pinMode(BOOT_PIN, INPUT_PULLUP);
+  if (MY_BOOT_PIN >= 0) pinMode(MY_BOOT_PIN, INPUT_PULLUP);
   writeLed(false);
   startSensors();
   startLink();

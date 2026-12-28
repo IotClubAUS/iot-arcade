@@ -33,7 +33,7 @@
         <span class="dot dot-dim" id="esp-dot"></span>
         <span id="esp-label">Connect ESP32</span>
       </button>
-      <button id="guidebtn" class="tb-icon" type="button" title="ESP32 setup guide" aria-label="ESP32 setup guide">&#9881;</button>
+      <button id="guidebtn" class="tb-icon" type="button" title="Settings and ESP32 setup" aria-label="Settings and ESP32 setup">&#9881;</button>
       <button id="soundbtn" class="tb-icon" type="button" title="Toggle sound (M)" aria-label="Toggle sound">&#128266;</button>
       <button id="fsbtn" class="tb-icon" type="button" title="Toggle browser fullscreen" aria-label="Toggle fullscreen">&#x26F6;</button>
     </div>
@@ -103,11 +103,21 @@
         <header class="overlay-head">
           <div>
             <div class="eyebrow">Hardware &amp; Wiring</div>
-            <h1 id="guide-title">ESP32 SETUP</h1>
+            <h1 id="guide-title">SETTINGS &amp; ESP32 SETUP</h1>
           </div>
           <button type="button" id="guide-close" class="tb-btn">Close</button>
         </header>
         <div id="guide-body" tabindex="0">
+          <h2>Settings</h2>
+          <div class="setting-row">
+            <span>Pong cabinet <small>show Pong on the menu</small></span>
+            <button type="button" class="switch" role="switch" aria-checked="true" aria-label="Show Pong on the menu" data-opt="pong"><i></i></button>
+          </div>
+          <div class="setting-row">
+            <span>Capy Chomp life-lost photo <small>pops up when a croc catches you</small></span>
+            <button type="button" class="switch" role="switch" aria-checked="true" aria-label="Capy Chomp life-lost photo" data-opt="photo"><i></i></button>
+          </div>
+
           <p class="hint">Flash one sketch for every game. Connect once via <b>Connect ESP32</b> in the top bar — selecting a game automatically switches the ESP32 mode.</p>
 
           <h2>Firmware (All Games)</h2>
@@ -137,14 +147,16 @@
           <table>
             <tr><th>Game</th><th>Joystick / Button</th><th>Gyro / Optional</th></tr>
             <tr><td>Menus</td><td>push + click</td><td>tilt (or tap=next, hold=play)</td></tr>
-            <tr><td>Quickdraw</td><td>click on DRAW</td><td>flick on DRAW</td></tr>
+            <tr><td>Quickdraw</td><td>click on DRAW</td><td>not used</td></tr>
             <tr><td>Capy Hop</td><td>click to start</td><td>tilt forward to climb, back to dive</td></tr>
-            <tr><td>Nova Squadron</td><td>fly with the joystick, click to pulse</td><td>not used</td></tr>
             <tr><td>Capy Chomp</td><td>not used</td><td>tilt left, right, forward, back</td></tr>
+            <tr><td>Whack</td><td>click</td><td>tilt to move the cursor</td></tr>
+            <tr><td>Pong</td><td>click to serve</td><td>tilt to move the paddle</td></tr>
+            <tr><td>Nova Squadron</td><td>fly with the joystick, click to pulse</td><td>not used</td></tr>
             <tr><td>Spray Wall</td><td>move the reticle with the joystick, hold click</td><td>not used (or toggle Camera + LED Track)</td></tr>
-            <tr><td>Circle / Whack / Pong</td><td>click</td><td>tilt to move the reticle or paddle</td></tr>
+            <tr><td>Circle</td><td>push to move the reticle, click</td><td>not used</td></tr>
           </table>
-          <p>Nova Squadron and Spray Wall use the joystick. Every other game is steered by tilting the board. If a board has only one of the two, that one is used everywhere.</p>
+          <p>Capy Hop, Capy Chomp, Whack and Pong are steered by tilting the board. Everything else, menus included, uses the joystick. A board with no joystick uses the gyro everywhere.</p>
         </div>
       </div>
     </section>
