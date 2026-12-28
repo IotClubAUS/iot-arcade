@@ -603,7 +603,7 @@ const capyChomp = (() => {
     function readInput(presses) {
       for (const p of presses) {
         const dir = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[p.action];
-        if (dir && p.device !== 'stick') player.want = dir;   // the board steers through its tilt values below
+        if (dir) player.want = dir;
         else if (p.action === 'a' && p.device === 'pointer' && p.x !== undefined) {
           // touch or mouse: steer towards the tap
           const dx = p.x - (OX + (gx(player) + 0.5) * T), dy = p.y - (OY + (gy(player) + 0.5) * T);
@@ -614,11 +614,11 @@ const capyChomp = (() => {
           player.want = [-y, x];
         }
       }
-      // ESP32 tilt: -y is up, +y is down, +x is left, -x is right. A gentle lean is enough, the stronger
-      // lean wins on a diagonal, and levelling the board keeps the capybara going.
+      // ESP32 joystick: a gentle push is enough, the stronger axis wins on a diagonal, and letting go
+      // keeps the capybara going.
       const { x, y } = Input.axes;
       if (Input.stick && Math.max(Math.abs(x), Math.abs(y)) > 0.3) {
-        player.want = Math.abs(x) > Math.abs(y) ? [-Math.sign(x), 0] : [0, Math.sign(y)];
+        player.want = Math.abs(x) > Math.abs(y) ? [Math.sign(x), 0] : [0, Math.sign(y)];
       }
       const [wx, wy] = player.want;
       if ((player.dx || player.dy) && wx === -player.dx && wy === -player.dy) reverse(player);
@@ -901,7 +901,7 @@ const capyChomp = (() => {
       text(ctx, 'LIVES', 126, 280, 16, COLORS.dim);
       for (let i = 0; i < lives; i++) spr(ctx, CHOMP_ART.capy(false, false), 66 + i * 40, 322, 2, PALETTE, false);
 
-      const steer = Input.stick ? 'Tilt the board to steer' : 'Arrows, WASD or D-pad: steer';
+      const steer = Input.stick ? 'Push the joystick to steer' : 'Arrows, WASD or D-pad: steer';
       ['HOW TO PLAY', steer, 'Tap: steer towards the tap', 'ESP32 button only: turn right', '', 'Eat all the grass', 'Orange pellets: chomp the crocs', 'Yuzu fruit: bonus points'].forEach((line, i) => {
         text(ctx, line, 834, 150 + i * 30, 16, i === 0 ? COLORS.accent : COLORS.dim);
       });

@@ -66,14 +66,14 @@ Safari, Firefox and iPhones don't support Web Bluetooth.
 | Name and ID | push to move, click to type | not used |
 | Quickdraw | click on DRAW | not used |
 | Capy Hop | click to start | jerk the board up to hop (harder jerk = bigger hop) |
-| Capy Chomp | not used | tilt left, right, forward or back |
+| Capy Chomp | steer with the joystick | not used |
 | Whack | click | tilt to move the cursor |
 | Pong | click to serve | tilt to move the paddle |
 | Circle | push to move the reticle, click | not used |
 | Nova Squadron | push to fly, click for ion pulse | not used |
 | Spray Wall | push to move the reticle, hold click to spray | not used |
 
-**Capy Hop, Capy Chomp, Whack and Pong are steered by tilting the board.** Everything else, menus included, uses the joystick. A board with no joystick uses the gyro everywhere instead. The sketch picks which one to send from the game the website tells it is running, so there is nothing to switch by hand.
+**Capy Hop, Whack and Pong are steered by tilting the board.** Everything else, menus included, uses the joystick. A board with no joystick uses the gyro everywhere instead. The sketch picks which one to send from the game the website tells it is running, so there is nothing to switch by hand.
 
 Hold the joystick click for 3 seconds to pause. In Nova Squadron the guns aim and fire on their own.
 

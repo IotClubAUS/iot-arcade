@@ -37,7 +37,7 @@
  * Events sent to website:
  *   BTN DOWN / BTN UP    -> press/release (menu nav, hop, pulse, spray/hit/paddle trigger)
  *   HIT <ms>             -> Quickdraw reaction time measured on-chip
- *   AX <x> <y>           -> -100..100 steering axes. Capy Hop, Capy Chomp, Whack and Pong are steered by
+ *   AX <x> <y>           -> -100..100 steering axes. Capy Hop, Whack and Pong are steered by
  *                           the gyro tilt; every other game and the menus use the joystick
  *   FLICK                -> sharp gyro flick (tilt games only)
  *
@@ -87,10 +87,10 @@ const int  SCL_PIN        = 22;    // gyro SCL
 // Gyro tuning — flip if tilting moves the wrong way
 const int   GYRO_ADDR   = 0x68;
 const float TILT_FULL   = 30.0f;   // degrees of tilt for full speed
-const bool  TILT_FLIP_X = false;
-const bool  TILT_FLIP_Y = false;
-// With TILT_TURNS_CW = 1 (below), TILT_SWAP = true gives: forward/back tilt on y (forward = -y = up, back = +y = down)
-// and left/right tilt on x (left = +x, right = -x). If left and right come out reversed, flip TILT_FLIP_X.
+const bool  TILT_FLIP_X = true;
+const bool  TILT_FLIP_Y = true;
+// Both flips are on: with TILT_TURNS_CW = 1 and TILT_SWAP, forward tilt = -y (up), back = +y (down).
+// If an axis comes out reversed again, flip its TILT_FLIP_ setting.
 const bool  TILT_SWAP   = true;
 const int   TILT_TURNS_CW = 1;     // turn the tilt directions this many quarter turns clockwise (0 to 3)
 const float FLICK_DPS   = 220.0f;  // deg/s threshold for flick
@@ -238,7 +238,7 @@ int shape(float value) {
 
 // These games are steered by tilting the board. Everything else, menus included, uses the joystick.
 bool tiltGame() {
-  return currentMode == "lantern" || currentMode == "chomp" || currentMode == "whack" || currentMode == "pong";
+  return currentMode == "lantern" || currentMode == "whack" || currentMode == "pong";
 }
 
 void pollSensors(unsigned long now) {

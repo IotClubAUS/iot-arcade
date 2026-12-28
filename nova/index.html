@@ -1465,7 +1465,6 @@ if(embedded){
       stickX = clamp(+m.x || 0, -1, 1); stickY = clamp(+m.y || 0, -1, 1);
       if(state === 'ready' && Math.hypot(stickX, stickY) > 0.5) beginMission();
     }
-    else if(m.type === 'flick' && stick && state === 'play') pulseQ = true;
     else if(m.type === 'esp' && auto && state !== 'paused'){
       espHeld = !!m.down;
       if(!espHeld) return;
