@@ -258,9 +258,9 @@ function lanternHop() {
         if (presses.some((p) => p.action === 'a')) started = true;
         if (!started) return;
         jerk.push({ t, lean });
-        while (jerk.length && t - jerk[0].t > 0.25) jerk.shift();
-        const drop = Math.max(...jerk.map((s) => s.lean)) - lean;   // how far -y moved in the last quarter second
-        if (drop > 0.3 && t - lastHop > 0.12) {
+        while (jerk.length && t - jerk[0].t > 0.33) jerk.shift();
+        const drop = Math.max(...jerk.map((s) => s.lean)) - lean;   // how far -y moved in the last third of a second
+        if (drop > 0.22 && t - lastHop > 0.12) {
           lastHop = t;
           jerk.length = 0;
           vy = -(260 + Math.min(1, drop / 1.2) * 400);

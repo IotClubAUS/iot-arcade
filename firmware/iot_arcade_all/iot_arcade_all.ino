@@ -37,7 +37,7 @@
  * Events sent to website:
  *   BTN DOWN / BTN UP    -> press/release (menu nav, hop, pulse, spray/hit/paddle trigger)
  *   HIT <ms>             -> Quickdraw reaction time measured on-chip
- *   AX <x> <y>           -> -100..100 steering axes. Capy Hop, Spray Wall, Whack and Pong are steered by
+ *   AX <x> <y>           -> -100..100 steering axes. Capy Hop, Circle, Spray Wall, Whack and Pong are steered by
  *                           the gyro tilt; every other game and the menus use the joystick
  *   FLICK                -> sharp gyro flick (tilt games only)
  *
@@ -238,7 +238,12 @@ int shape(float value) {
 
 // These games are steered by tilting the board. Everything else, menus included, uses the joystick.
 bool tiltGame() {
-  return currentMode == "lantern" || currentMode == "spraywall" || currentMode == "whack" || currentMode == "pong";
+  return currentMode == "lantern" || currentMode == "spraywall" || currentMode == "circle" || currentMode == "whack" || currentMode == "pong";
+}
+
+// Whack and Spray Wall move a cursor on the screen, so their tilt is inverted
+bool invertTilt() {
+  return currentMode == "spraywall" || currentMode == "whack";
 }
 
 void pollSensors(unsigned long now) {
@@ -266,6 +271,7 @@ void pollSensors(unsigned long now) {
     if (TILT_SWAP) { float t = ax; ax = ay; ay = t; }
     tx = shape(TILT_FLIP_X ? -ax : ax);
     ty = shape(TILT_FLIP_Y ? -ay : ay);
+    if (invertTilt()) { tx = -tx; ty = -ty; }
 
     // a flick only counts in the tilt games (or on a board with no joystick)
     float gx = v[4] / 65.5f, gy = v[5] / 65.5f, gz = v[6] / 65.5f;
