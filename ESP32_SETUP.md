@@ -65,15 +65,35 @@ Safari, Firefox and iPhones don't support Web Bluetooth.
 | Menus | push to move, click to select | tilt to move |
 | Name and ID | push to move, click to type | tilt to move |
 | Quickdraw | click on DRAW | flick on DRAW |
-| Capy Hop | click or push up to hop | flick or tilt up to hop |
-| Nova Squadron | push to fly, click for ion pulse | tilt to fly, flick for ion pulse |
-| Capy Chomp | push to steer | tilt left, right, forward or back |
+| Capy Hop | click to start | tilt forward to climb, back to dive |
+| Capy Chomp | not used | tilt left, right, forward or back |
+| Circle, Whack, Pong | click | tilt to move the reticle or paddle |
+| Nova Squadron | push to fly, click for ion pulse | not used |
+| Spray Wall | push to move the reticle, hold click to spray | not used |
+
+The joystick flies **Nova Squadron** and draws in **Spray Wall**. Every other game is steered by tilting the board. A board that only has one of the two uses that one everywhere. The sketch picks which one to send from the game the website tells it is running, so there is nothing to switch by hand.
 
 Hold the joystick click for 3 seconds to pause. In Nova Squadron the guns aim and fire on their own.
 
 The board takes the resting position of the stick and gyro as the centre when you connect, so keep them still while you click **Connect ESP32**.
 
-If tilting moves the wrong way, change `TILT_FLIP_X`, `TILT_FLIP_Y` or `TILT_SWAP` near the top of the sketch.
+The tilt is turned a quarter turn clockwise (so a board lying on its side steers correctly). Change `TILT_TURNS_CW` near the top of the sketch to `0`, `2` or `3` for other mounting directions. If tilting still moves the wrong way, change `TILT_FLIP_X`, `TILT_FLIP_Y` or `TILT_SWAP`.
+
+## Spray Wall firmware (different sketch)
+
+The Spray Wall mode (`spray/`) uses its own single-button sketch,
+`spray/firmware_spray_button.ino`, advertised as **IoT-SprayCan**:
+
+| Part | Classic ESP32 |
+|---|---|
+| Push button | one leg -> GPIO 26, opposite leg -> GND (internal pull-up, no resistor) |
+| Status LED | on-board GPIO 2 (slow blink = advertising, solid = connected) |
+
+It does not need the joystick or gyro. Flash either this sketch or `quickdraw.ino` on a board —
+one board cannot advertise both names at once. Short tactile-button legs do not grip breadboard
+holes or female jumpers; solder two jumper wires to diagonal legs, use alligator clips, or use a
+4-pin long-leg / panel-mount arcade button. The four legs are paired internally: wire across
+different sides.
 
 ## Battery power
 
@@ -88,7 +108,7 @@ Set the boost to 5 V before connecting the board. Switch the battery off before 
 
 | Problem | Try |
 |---|---|
-| No port in the Arduino  IDE | Use a data USB cable. Some boards need the CP210x or CH340 USB driver. |
+| No port in the Arduino IDE | Use a data USB cable. Some boards need the CP210x or CH340 USB driver. |
 | Serial Monitor is blank on a C3 | Enable **USB CDC On Boot** and upload again. |
 | `esp32game` isn't in the list | Check the Serial Monitor says Bluetooth ready. Disconnect other laptops or phones: only one can connect. |
 | Connected, but the click does nothing | Check the joystick SW wire. The Serial Monitor shows `-> BTN DOWN` on each click. |

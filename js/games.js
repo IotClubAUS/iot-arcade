@@ -236,6 +236,7 @@ function drawCapybara(ctx, x, y, tilt, spin) {
 function lanternHop() {
   const X = 240, R = 16, GAP = 170, WIDTH = 80, SPACING = 320;
   let y = H / 2, vy = 0, started = false, t = 0;
+  let steering = false;   // ESP32 tilt flies the capybara; keyboard, mouse and a one-button board still hop
   const reeds = [];
   const addReed = (x) => reeds.push({ x, gap: rand(120, H - 120), passed: false });
   for (let i = 0; i < 3; i++) addReed(W + i * SPACING);
@@ -246,13 +247,23 @@ function lanternHop() {
     result: '',
     update(dt, presses) {
       t += dt;
-      if (presses.some((p) => p.action === 'a' || p.action === 'up')) {
-        started = true;
-        vy = -420;
-        Sound.hop();
+      const lean = Input.axes.y;
+      if (presses.some((p) => ['keyboard', 'controller', 'pointer'].includes(p.device))) steering = false;
+      else if (Input.stick && (Math.abs(lean) > 0.25 || presses.some((p) => p.device === 'stick'))) steering = true;
+      if (steering) {
+        // lean forward to climb, back to dive; a slow sink when level keeps you steering
+        if (presses.some((p) => p.action === 'a') || Math.abs(lean) > 0.2) started = true;
+        if (!started) return;
+        vy += (lean * 380 + 40 - vy) * Math.min(1, 10 * dt);
+      } else {
+        if (presses.some((p) => p.action === 'a' || p.action === 'up')) {
+          started = true;
+          vy = -420;
+          Sound.hop();
+        }
+        if (!started) return;
+        vy += 1300 * dt;
       }
-      if (!started) return;
-      vy += 1300 * dt;
       y += vy * dt;
       const speed = 220 + Math.min(game.score * 5, 140);
       for (const r of reeds) {
@@ -288,7 +299,7 @@ function lanternHop() {
       // the turbine spins faster while climbing
       drawCapybara(ctx, X, y, Math.max(-0.3, Math.min(0.4, vy / 1400)), t * (vy < 0 ? 24 : 12));
       text(ctx, String(game.score), W / 2, 50, 48);
-      if (!started) text(ctx, 'Press to hop', W / 2, H / 2 + 90, 28, COLORS.accent);
+      if (!started) text(ctx, Input.stick ? 'Tilt forward to climb, back to dive' : 'Press to hop', W / 2, H / 2 + 90, 28, COLORS.accent);
     },
   };
   return game;
@@ -350,21 +361,6 @@ const CHOMP_ART = {
     '............',
   ],
 };
-
-// Player options, kept in the browser
-const Options = (() => {
-  const read = (key) => {
-    try { return localStorage.getItem(key) !== 'off'; } catch { return true; }   // default on
-  };
-  const state = { photo: read('iot-arcade-photo') };
-  return {
-    get photo() { return state.photo; },       // Capy Chomp: photo when a life is lost
-    toggle(name) {
-      state[name] = !state[name];
-      try { localStorage.setItem(`iot-arcade-${name}`, state[name] ? 'on' : 'off'); } catch { /* not kept */ }
-    },
-  };
-})();
 
 const capyChomp = (() => {
   const COLS = 19, ROWS = 21, T = 24, OX = (W - COLS * T) / 2, OY = 18;
@@ -853,7 +849,7 @@ const capyChomp = (() => {
       if (phase === 'ready') text(ctx, 'READY!', W / 2, OY + 11.5 * T, 28, COLORS.accent);
 
       // lost a life: a pixelated photo pops up over the maze
-      if (phase === 'dying' && guy.ready && Options.photo) {
+      if (phase === 'dying' && guy.ready) {
         const into = DEATH_T - timer, grow = Math.min(1, into / 0.18), e = 1 - (1 - grow) ** 3;
         const h = 200 * e, w = h, cx = W / 2, cy = H / 2 + 10;
         ctx.fillStyle = '#000000a0';
@@ -890,4 +886,9 @@ const GAMES = [
   // its own page (nova/), with its own leaderboard
   { id: 'nova', name: 'Nova Squadron', about: 'Take down the armada.', href: 'nova/', lowWins: false, unit: '' },
   { id: 'chomp', name: 'Capy Chomp', about: 'Eat the grass, dodge the crocodiles.', create: capyChomp, lowWins: false, unit: '' },
+  // Spray Wall modes, embedded from spray/ and scored into the same high-score table
+  { id: 'spraywall', name: 'Spray Wall', about: 'Free spray painting with LED, stick or mouse.', href: 'spray/', query: '&game=wall', noPilot: true, lowWins: false, unit: '' },
+  { id: 'circle', name: 'Circle', about: 'One-try circle accuracy test.', href: 'spray/', query: '&game=circle', lowWins: false, unit: '%' },
+  { id: 'whack', name: 'Whack', about: '20 second whack-a-mole.', href: 'spray/', query: '&game=whack', lowWins: false, unit: ' hits' },
+  { id: 'pong', name: 'Pong', about: 'Beat the CPU to 5 points.', href: 'spray/', query: '&game=pong', lowWins: false, unit: '' },
 ];

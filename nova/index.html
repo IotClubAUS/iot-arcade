@@ -193,7 +193,7 @@ const angDiff = (a, b) => { let d = b - a; while(d > Math.PI) d -= Math.PI * 2; 
 const query = new URLSearchParams(location.search);
 const embedded = parent !== window && query.has('embed');
 const auto = embedded && query.has('esp');   // one-button flying
-const stick = auto && query.has('stick');   // joystick or gyro steers, click or flick = ion pulse
+const stick = auto && query.has('stick');   // joystick steers, click = ion pulse
 let espHeld = false, lastTap = 0, beforePause = null, stickX = 0, stickY = 0;
 const tellArcade = msg => parent.postMessage(msg, '*');
 function nearestTarget(){
@@ -1427,7 +1427,7 @@ function draw(){
 
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   hud();
-  if(state === 'ready' && embedded) centerText('Press to launch', stick ? 'Joystick or tilt to fly, click or flick for ion pulse' : auto ? 'Hold = climb, release = dive, double tap = ion pulse' : padConnected ? 'Left stick to fly, right stick to aim and fire' : 'WASD to fly, arrows or mouse to aim and fire');
+  if(state === 'ready' && embedded) centerText('Press to launch', stick ? 'Joystick to fly, click for ion pulse' : auto ? 'Hold = climb, release = dive, double tap = ion pulse' : padConnected ? 'Left stick to fly, right stick to aim and fire' : 'WASD to fly, arrows or mouse to aim and fire');
   else if(state === 'ready') centerText(`READY, ${pilot ? pilot.name.toUpperCase() : 'PILOT'}`,
     padConnected ? 'Move the left stick or press ✕ to launch' : 'Press any key or click to launch');
   else if(state === 'paused') centerText('PAUSED', 'Press P, Esc or Options to resume');

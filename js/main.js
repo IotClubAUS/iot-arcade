@@ -1,42 +1,160 @@
-// Screens: menu -> pilot check-in (first game only) -> game (canvas, or embedded page) -> game over.
-// "pause" and "over" are the same kind of list, so every input works the same way.
+// Full-viewport IoT Arcade shell: persistent top bar (ESP32, Camera, Pilot, Gallery, Scores)
+// + responsive 4x2 game menu + canvas games (Quickdraw, Capy Hop, Capy Chomp) + embedded games.
+const stageEl = document.getElementById('stage');
+const bgCanvas = document.getElementById('bg-canvas');
+const bgCtx = bgCanvas.getContext('2d');
 const canvas = document.getElementById('screen');
 const ctx = canvas.getContext('2d');
 const frameEl = document.getElementById('embed');
-
-const state = { screen: 'menu', choice: 0, item: 0, board: 0, game: null, meta: null, saved: '', lock: 0, back: 'menu' };
-
-const LISTS = ['pause', 'over', 'settings'];
+const menuView = document.getElementById('menu-view');
+const boardView = document.getElementById('board-view');
+const boardBody = document.getElementById('board-body');
 const guideEl = document.getElementById('guide');
 const guideBody = document.getElementById('guide-body');
+
+const menuBtn = document.getElementById('menubtn');
+const scoresBtn = document.getElementById('scoresbtn');
+const galleryBtn = document.getElementById('gallerybtn');
+const connectBtn = document.getElementById('connect');
+const espDot = document.getElementById('esp-dot');
+const espLabel = document.getElementById('esp-label');
+const pilotBtn = document.getElementById('pilotbtn');
+const pilotDot = document.getElementById('pilot-dot');
+const pilotLabel = document.getElementById('pilot-label');
+const soundBtn = document.getElementById('soundbtn');
+const fsBtn = document.getElementById('fsbtn');
+const statusEl = document.getElementById('status');
+
+const state = {
+  screen: 'menu',
+  choice: 0,
+  item: 0,
+  game: null,
+  meta: null,
+  saved: '',
+  lock: 0,
+  back: 'menu',
+};
+
+const LISTS = ['pause', 'over'];
+const CANVAS_SCREENS = ['game', 'pilot', 'pause', 'over'];
 const playing = () => state.screen === 'game' || state.screen === 'embed';
 
-Input.onStatus = (msg) => { document.getElementById('status').textContent = msg; };
+// ------------------------------------------------------------ full-viewport starfield
+let bgStars = [];
+function resizeBg() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(1, stageEl.clientWidth);
+  const h = Math.max(1, stageEl.clientHeight);
+  bgCanvas.width = Math.round(w * dpr);
+  bgCanvas.height = Math.round(h * dpr);
+  bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  bgStars = Array.from({ length: 90 }, (_, i) => ({
+    x: (i * 197.3) % w,
+    y: (i * 83.7) % h,
+    speed: 6 + (i % 3) * 12,
+    size: 1 + (i % 3) * 0.7,
+    color: i % 3 === 2 ? '#dfe9ffaa' : '#9fb3e855',
+  }));
+}
+function drawBg(t) {
+  const w = stageEl.clientWidth;
+  const h = stageEl.clientHeight;
+  bgCtx.fillStyle = COLORS.bg;
+  bgCtx.fillRect(0, 0, w, h);
+  for (const [fx, fy, fr, c] of [[0.2, 0.22, 0.42, '110,60,200,0.22'], [0.8, 0.78, 0.45, '20,140,190,0.18'], [0.52, 0.48, 0.35, '200,60,120,0.10']]) {
+    const g = bgCtx.createRadialGradient(w * fx, h * fy, 0, w * fx, h * fy, Math.max(w, h) * fr);
+    g.addColorStop(0, `rgba(${c})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    bgCtx.fillStyle = g;
+    bgCtx.fillRect(0, 0, w, h);
+  }
+  for (const s of bgStars) {
+    const x = (((s.x - (calm ? 0 : t * s.speed)) % w) + w) % w;
+    bgCtx.fillStyle = s.color;
+    bgCtx.fillRect(x, s.y, s.size, s.size);
+  }
+}
+window.addEventListener('resize', resizeBg);
+resizeBg();
+
+// ------------------------------------------------------------ top bar sync
+function syncPilotUi() {
+  if (Pilot.current) {
+    pilotLabel.textContent = `${Pilot.current.name} · ${Pilot.current.id}`;
+    pilotDot.className = 'dot dot-live';
+  } else {
+    pilotLabel.textContent = 'Pilot: Check in';
+    pilotDot.className = 'dot dot-warn';
+  }
+}
+
+function syncEspUi() {
+  if (Input.esp) {
+    connectBtn.classList.add('tb-connected');
+    connectBtn.classList.remove('tb-primary');
+    espDot.className = 'dot dot-live';
+    espLabel.textContent = Input.spray ? 'IoT-SprayCan' : 'esp32game';
+  } else {
+    connectBtn.classList.remove('tb-connected');
+    connectBtn.classList.add('tb-primary');
+    espDot.className = 'dot dot-dim';
+    espLabel.textContent = 'Connect ESP32';
+  }
+}
+
+Input.onStatus = (msg) => {
+  statusEl.textContent = msg;
+  syncEspUi();
+};
+
+function syncSoundUi() {
+  soundBtn.innerHTML = Sound.on ? '&#128266;' : '&#128263;';
+  soundBtn.title = Sound.on ? 'Mute sound (M)' : 'Unmute sound (M)';
+}
 
 function go(screen) {
   state.screen = screen;
+  menuView.hidden = screen !== 'menu';
+  boardView.hidden = screen !== 'board';
   guideEl.hidden = screen !== 'guide';
+  canvas.hidden = !CANVAS_SCREENS.includes(screen);
+  menuBtn.hidden = screen === 'menu';
+  scoresBtn.classList.toggle('active', screen === 'board');
+  galleryBtn.classList.toggle('active', screen === 'embed' && state.meta?.id === 'gallery');
   state.item = 0;
-  state.lock = 0.35;                     // ignore mashing for a moment
-  Input.setMode(screen === 'game' || screen === 'embed' ? 'game' : 'menu');
+  state.lock = 0.3;
+  Input.setMode(playing() ? 'game' : 'menu');
+  if (screen === 'menu') {
+    MenuUI.refreshScores();
+    MenuUI.setSelected(state.choice);
+  }
+  syncPilotUi();
   if (screen !== 'game') Input.send('RESET');
 }
 
 function checkIn(then) {
-  Pilot.open(then);
+  Pilot.open(() => {
+    syncPilotUi();
+    then();
+  });
   go('pilot');
+  canvas.focus();
 }
 
-// ------------------------------------------------------------ embedded page games
+// ------------------------------------------------------------ embedded page games & Gallery
 const tellFrame = (msg) => frameEl.contentWindow?.postMessage(msg, '*');
 
 function openEmbedded(meta) {
   const esp = Input.device === 'esp32' || Input.device === 'stick' ? `&esp=1${Input.stick ? '&stick=1' : ''}` : '';
-  frameEl.src = `${meta.href}index.html?embed=1${esp}`;
+  const base = meta.href.endsWith('/') ? `${meta.href}index.html` : meta.href;
+  frameEl.src = `${base}?embed=1${meta.query || ''}${esp}`;
+  frameEl.title = meta.name || 'IoT Arcade';
   frameEl.style.visibility = 'visible';
   frameEl.hidden = false;
   frameEl.focus();
   go('embed');
+  setTimeout(() => tellFrame({ type: 'spray-btn', down: Input.sprayDown }), 150);
 }
 function closeEmbedded() {
   frameEl.hidden = true;
@@ -45,30 +163,53 @@ function closeEmbedded() {
 }
 
 Input.onButton = (down) => { if (state.screen === 'embed') tellFrame({ type: 'esp', down }); };
+Input.onSpray = (down) => { if (state.screen === 'embed') tellFrame({ type: 'spray-btn', down }); };
 Input.onAxes = ({ x, y }) => { if (state.screen === 'embed') tellFrame({ type: 'stick', x, y }); };
 Input.onFlick = () => { if (state.screen === 'embed') tellFrame({ type: 'flick' }); };
+Camera.onLed = (payload) => { if (state.screen === 'embed') tellFrame({ type: 'led', ...payload }); };
 
 addEventListener('message', (e) => {
   if (frameEl.hidden || e.source !== frameEl.contentWindow) return;
-  if (e.data?.type === 'nova-menu' && state.screen === 'embed') pause();
-  else if (e.data?.type === 'nova-over') {
+  if ((e.data?.type === 'nova-menu' || e.data?.type === 'spray-menu') && state.screen === 'embed') {
+    if (state.meta?.id === 'gallery') toMenu();
+    else pause();
+  } else if (e.data?.type === 'nova-over') {
     const { score, wave, kills } = e.data;
     closeEmbedded();
     state.game = { score, extra: { wave, kills }, result: `Nova score ${score}, wave ${wave}` };
     finishGame();
+  } else if (e.data?.type === 'spray-over') {
+    const { raw, meta } = e.data;
+    closeEmbedded();
+    state.game = { score: raw === null || raw === undefined ? null : Number(raw), extra: { meta }, result: meta || `${state.meta?.name || 'Spray'} ${raw ?? ''}` };
+    finishGame();
   }
+});
+frameEl.addEventListener('load', () => {
+  if (state.screen === 'embed') tellFrame({ type: 'spray-btn', down: Input.sprayDown });
 });
 
 // ------------------------------------------------------------ game flow
 function start(meta) {
   state.meta = meta;
-  if (!Pilot.current) return checkIn(() => start(meta));
-  if (meta.href) return openEmbedded(meta);
+  if (!meta.noPilot && !Pilot.current) return checkIn(() => start(meta));
+  if (meta.href) {
+    openEmbedded(meta);
+    Input.send(`MODE ${meta.id}`);
+    return;
+  }
   state.game = meta.create();
   go('game');
+  canvas.focus();
+  Input.send(`MODE ${meta.id}`);
+}
+
+function openGallery() {
+  start({ id: 'gallery', name: 'Gallery', href: 'spray/gallery.html', noPilot: true });
 }
 
 function pause() {
+  if (state.meta?.id === 'gallery') return toMenu();
   state.back = state.screen;
   if (state.back === 'embed') {
     tellFrame({ type: 'pause' });
@@ -88,34 +229,83 @@ function resume() {
   } else {
     state.game.resume?.();
     go('game');
+    canvas.focus();
   }
 }
 
 function toMenu() {
   if (!frameEl.hidden) closeEmbedded();
+  state.meta = null;
   go('menu');
+  Input.send('MODE menu');
 }
 
 function finishGame() {
   const { game, meta } = state;
   const pilot = Pilot.current;
   state.saved = '';
-  if (game.score !== null) {
+  if (game.score !== null && pilot) {
     const earned = Scores.points(meta.id, game.score);
     Scores.add(meta.id, { name: pilot.name, id: pilot.id, score: game.score, ...game.extra });
     game.result = `${earned} / 1000 points  (${game.raw || game.result})`;
-    state.saved = `Your total: ${Scores.player(pilot.id).total} / ${GAMES.length * 1000}`;
+    state.saved = `Your total: ${Scores.player(pilot.id).total} / 7000`;
   }
   Sound.select();
   go('over');
+  canvas.focus();
 }
 
 function toggleSound() {
   Sound.toggle();
+  syncSoundUi();
   tellFrame({ type: 'sound', on: Sound.on });
 }
 
-const showBoard = () => go('board');
+function toggleBrowserFullscreen() {
+  const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+  if (fsEl) {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+  } else {
+    const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+    if (req) Promise.resolve(req.call(document.documentElement)).catch(() => {});
+  }
+}
+
+// ------------------------------------------------------------ high scores table
+function renderBoard() {
+  const ids = ['quickdraw', 'lantern', 'nova', 'chomp', 'circle', 'whack', 'pong'];
+  const rows = Scores.table().slice(0, 20);
+  boardBody.innerHTML = '';
+  if (!rows.length) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td colspan="11" style="text-align:center;color:var(--dim);padding:28px;">No scores yet. Play any game to set the first score.</td>';
+    boardBody.appendChild(tr);
+    return;
+  }
+  rows.forEach((row, i) => {
+    const tr = document.createElement('tr');
+    const cells = [
+      `<td>${i + 1}</td>`,
+      `<td class="left">${escapeHtml(row.name)}</td>`,
+      `<td class="left" style="color:var(--dim)">${escapeHtml(row.id)}</td>`,
+      ...ids.map((id) => `<td>${row.best[id] ?? '-'}</td>`),
+      `<td class="total-col">${row.total}</td>`,
+    ];
+    tr.innerHTML = cells.join('');
+    boardBody.appendChild(tr);
+  });
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function showBoard() {
+  if (!frameEl.hidden) closeEmbedded();
+  renderBoard();
+  go('board');
+}
 
 function openGuide() {
   go('guide');
@@ -123,16 +313,15 @@ function openGuide() {
   guideBody.focus();
 }
 function closeGuide() {
-  go('settings');
-  canvas.focus();
+  toMenu();
 }
+
 function updateGuide(presses) {
   for (const p of presses) {
     const esp = p.device === 'esp32';
     if (p.action === 'b' || p.action === 'menu' || (p.action === 'a' && p.device !== 'pointer')) return closeGuide();
     if (p.action === 'up') guideBody.scrollBy(0, -90);
     else if (p.action === 'down') {
-      // one button: tap pages down, and wraps to the top at the end
       const end = guideBody.scrollTop + guideBody.clientHeight >= guideBody.scrollHeight - 2;
       if (esp && end) guideBody.scrollTop = 0;
       else guideBody.scrollBy(0, esp ? guideBody.clientHeight * 0.8 : 90);
@@ -140,14 +329,8 @@ function updateGuide(presses) {
   }
 }
 
+// ------------------------------------------------------------ pause / over lists
 function listRows() {
-  if (state.screen === 'settings') {
-    return [
-      { label: 'ESP32 setup', run: openGuide },
-      { label: 'Capy Chomp life-lost photo', on: Options.photo, run: () => { Options.toggle('photo'); Sound.select(); } },
-      { label: 'Back', run: toMenu },
-    ];
-  }
   if (state.screen === 'pause') {
     return [
       { label: 'Resume', run: resume },
@@ -180,29 +363,22 @@ function updateList(presses) {
 }
 
 function updateMenu(presses) {
-  const count = MENU.length, scores = GAMES.length, user = scores + 1, settings = scores + 2, sound = scores + 3;
+  const n = GAMES.length;   // 8 games in 4 x 2 grid
   for (const p of presses) {
-    let pick = -1;
-    if (p.device === 'pointer') {
-      pick = MENU.findIndex((b) => inside(p, b));
-      if (pick >= 0) state.choice = pick;
-    } else if (p.action === 'left') state.choice = (state.choice + count - 1) % count;
-    else if (p.action === 'right') state.choice = (state.choice + 1) % count;
-    else if (p.action === 'up') state.choice = state.choice >= scores ? 1 : state.choice;
-    else if (p.action === 'down') {
-      // the ESP32 only has "tap = next", so it steps through everything
-      if (p.device === 'esp32') state.choice = (state.choice + 1) % count;
-      else if (state.choice < scores) state.choice = state.choice === scores - 1 ? user : scores;
-    } else if (p.action === 'a') pick = state.choice;
-    if (p.action === 'left' || p.action === 'right' || p.action === 'up' || p.action === 'down') Sound.move();
-    if (pick === sound) toggleSound();
-    else if (pick >= 0) {
+    if (p.device === 'pointer') continue;   // DOM buttons handle clicks
+    if (p.action === 'left' || p.action === 'right') {
+      const dir = p.action === 'right' ? 1 : -1;
+      state.choice = (state.choice + dir + n) % n;
+      MenuUI.setSelected(state.choice);
+      Sound.move();
+    } else if (p.action === 'up' || p.action === 'down') {
+      if (p.device === 'esp32') state.choice = (state.choice + 1) % n;
+      else state.choice = (state.choice + 4) % n;
+      MenuUI.setSelected(state.choice);
+      Sound.move();
+    } else if (p.action === 'a') {
       Sound.select();
-      if (pick < scores) start(GAMES[pick]);
-      else if (pick === scores) showBoard();
-      else if (pick === settings) go('settings');
-      else checkIn(toMenu);
-      return;
+      return start(GAMES[state.choice]);
     }
   }
 }
@@ -211,26 +387,8 @@ function updateBoard(presses) {
   if (presses.some((p) => p.action === 'a' || p.action === 'b' || p.action === 'menu' || p.device === 'esp32')) toMenu();
 }
 
-// ------------------------------------------------------------ drawing
-// on/off switch: a round knob slides along a track
-const knobs = new Map();
-function drawSwitch(x, y, row, picked) {
-  const w = 56, h = 30;
-  const goal = row.on ? 1 : 0;
-  const pos = calm ? goal : (knobs.get(row.label) ?? goal) + (goal - (knobs.get(row.label) ?? goal)) * 0.3;
-  knobs.set(row.label, pos);
-  ctx.fillStyle = row.on ? COLORS.good : '#2a3350';
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, h / 2);
-  ctx.fill();
-  ctx.strokeStyle = picked ? COLORS.bg : COLORS.line;
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  circle(ctx, x + 15 + pos * (w - 30), y + h / 2, 11, '#ffffff');
-}
-
 function drawList() {
-  const titles = { pause: 'PAUSED', over: 'GAME OVER', settings: 'SETTINGS' };
+  const titles = { pause: 'PAUSED', over: 'GAME OVER' };
   text(ctx, titles[state.screen], W / 2, 90, 48, COLORS.accent);
   const who = Pilot.current ? `Pilot: ${Pilot.current.name}  (${Pilot.current.id})` : 'No pilot checked in';
   text(ctx, state.screen === 'over' ? state.game.result : who, W / 2, 146, 22);
@@ -242,50 +400,25 @@ function drawList() {
     ctx.strokeStyle = on ? COLORS.accent : COLORS.line;
     ctx.lineWidth = 2;
     ctx.strokeRect(b.x, b.y, b.w, b.h);
-    if (row.on === undefined) return text(ctx, row.label, W / 2, b.y + b.h / 2 + 1, 22, on ? COLORS.bg : COLORS.text);
-    text(ctx, row.label, b.x + 18, b.y + b.h / 2 + 1, 20, on ? COLORS.bg : COLORS.text, 'left');
-    drawSwitch(b.x + b.w - 74, b.y + b.h / 2 - 15, row, on);
+    text(ctx, row.label, W / 2, b.y + b.h / 2 + 1, 22, on ? COLORS.bg : COLORS.text);
   });
   text(ctx, 'Arrows / D-pad and Enter / Cross, or click.  ESP32: tap = next, hold = select', W / 2, H - 22, 16, COLORS.dim);
 }
 
-// one table: each player's best in every game, and the total
-function drawBoard() {
-  text(ctx, 'HIGH SCORES', W / 2, 50, 40, COLORS.accent);
-  const columns = [['Quickdraw', 450], ['Capy Hop', 560], ['Nova', 650], ['Chomp', 750], ['Total', 870]];
-  text(ctx, 'Player', 110, 100, 16, COLORS.dim, 'left');
-  text(ctx, 'ID', 260, 100, 16, COLORS.dim, 'left');
-  columns.forEach(([label, x]) => text(ctx, label, x, 100, 16, COLORS.cool, 'right'));
-  const rows = Scores.table().slice(0, 10);
-  if (!rows.length) text(ctx, 'No scores yet. Play a game to set the first one.', W / 2, H / 2, 22, COLORS.dim);
-  rows.forEach((row, i) => {
-    const y = 134 + i * 34;
-    text(ctx, `${i + 1}.`, 92, y, 20, COLORS.dim, 'right');
-    text(ctx, row.name, 110, y, 20, COLORS.text, 'left');
-    text(ctx, row.id, 260, y, 18, COLORS.dim, 'left');
-    GAMES.forEach((game, g) => text(ctx, String(row.best[game.id] ?? '-'), columns[g][1], y, 20, COLORS.text, 'right'));
-    text(ctx, String(row.total), columns[GAMES.length][1], y, 22, COLORS.accent, 'right');
-  });
-  text(ctx, 'Each game is worth up to 1000.  Select, Back or the ESP32 button: main menu', W / 2, H - 22, 16, COLORS.dim);
-}
-
+// ------------------------------------------------------------ main loop
 function frame(dt) {
   let presses = Input.poll();
   state.lock -= dt;
 
-  // sound: the corner icon or M, on any screen except while playing or typing a name
   if (!playing() && state.screen !== 'pilot') {
-    const icon = MENU[MENU.length - 1];
-    const muting = (p) => p.char === 'M' || (p.device === 'pointer' && state.screen !== 'menu' && inside(p, icon));
+    const muting = (p) => p.char === 'M';
     if (presses.some(muting)) toggleSound();
     presses = presses.filter((p) => !muting(p));
   }
 
   if (playing()) {
-    // embedded pages keep Circle for themselves, so only "menu" pauses them
     const asks = (p) => p.action === 'menu' || (state.screen === 'game' && (p.action === 'b' || p.char === 'P'));
     if (presses.some(asks)) pause();
-    // a long ESP32 hold freezes the game, so there is time to reach the menu
     else if (state.screen === 'game' && Input.holdProgress() < 0.25) {
       state.game.update(dt, presses);
       if (state.game.over) finishGame();
@@ -298,43 +431,67 @@ function frame(dt) {
     else if (LISTS.includes(state.screen)) updateList(presses);
   }
 
-  drawSpace(ctx);
-  if (state.screen === 'game') {
-    state.game.draw(ctx);
-    if (Input.holdProgress() > 0.4) text(ctx, 'Keep holding for the menu...', W / 2, H - 30, 18, COLORS.accent);
-  } else if (state.screen === 'menu') drawMenu(ctx, state.choice);
-  else if (state.screen === 'pilot') Pilot.draw(ctx);
-  else if (state.screen === 'board') drawBoard();
-  else if (LISTS.includes(state.screen)) drawList();
-  if (!playing()) drawSoundIcon(ctx, state.screen === 'menu' && state.choice === MENU.length - 1);
+  drawBg(performance.now() / 1000);
+
+  if (CANVAS_SCREENS.includes(state.screen)) {
+    ctx.clearRect(0, 0, W, H);
+    if (state.screen === 'game') {
+      state.game.draw(ctx);
+      if (Input.holdProgress() > 0.4) text(ctx, 'Keep holding for the menu...', W / 2, H - 30, 18, COLORS.accent);
+    } else if (state.screen === 'pilot') Pilot.draw(ctx);
+    else if (LISTS.includes(state.screen)) drawList();
+  }
 }
 
-// ------------------------------------------------------------ page controls
+// ------------------------------------------------------------ wire top bar & events
+document.getElementById('brandbtn').addEventListener('click', toMenu);
+document.getElementById('board-close').addEventListener('click', toMenu);
 document.getElementById('guide-close').addEventListener('click', closeGuide);
-document.getElementById('connect').addEventListener('click', (e) => {
+document.getElementById('guidebtn').addEventListener('click', openGuide);
+scoresBtn.addEventListener('click', showBoard);
+galleryBtn.addEventListener('click', openGallery);
+pilotBtn.addEventListener('click', () => checkIn(() => toMenu()));
+soundBtn.addEventListener('click', toggleSound);
+fsBtn.addEventListener('click', toggleBrowserFullscreen);
+
+connectBtn.addEventListener('click', (e) => {
   e.target.blur();
-  canvas.focus();
   Input.connectESP();
 });
-document.getElementById('menubtn').addEventListener('click', (e) => {
+menuBtn.addEventListener('click', (e) => {
   e.target.blur();
-  canvas.focus();
-  if (playing()) pause();
+  if (state.screen === 'embed' && state.meta?.id === 'gallery') toMenu();
+  else if (playing()) pause();
   else if (state.screen === 'pause') resume();
-  else if (state.screen !== 'menu') toMenu();
+  else toMenu();
 });
 canvas.addEventListener('pointerdown', (e) => {
   const box = canvas.getBoundingClientRect();
   canvas.focus();
-  Input.pointerDown((e.clientX - box.left) * W / box.width, (e.clientY - box.top) * H / box.height);
+  // account for object-fit: contain letterboxing
+  const scale = Math.min(box.width / W, box.height / H);
+  const drawW = W * scale, drawH = H * scale;
+  const ox = (box.width - drawW) / 2, oy = (box.height - drawH) / 2;
+  Input.pointerDown((e.clientX - box.left - ox) / scale, (e.clientY - box.top - oy) / scale);
 });
-addEventListener('visibilitychange', () => { if (document.hidden && playing()) pause(); });
+addEventListener('visibilitychange', () => {
+  if (document.hidden && state.screen === 'game') pause();
+});
+
+MenuUI.build((game, i) => {
+  state.choice = i;
+  Sound.select();
+  start(game);
+});
+syncPilotUi();
+syncEspUi();
+syncSoundUi();
+go('menu');
 
 let last = performance.now();
 function loop(now) {
-  frame(Math.min((now - last) / 1000, 0.05));   // cap so a hidden tab cannot jump the game
+  frame(Math.min((now - last) / 1000, 0.05));
   last = now;
   requestAnimationFrame(loop);
 }
-canvas.focus();
-requestAnimationFrame(loop);   // always open on the main menu; start() asks for the pilot
+requestAnimationFrame(loop);

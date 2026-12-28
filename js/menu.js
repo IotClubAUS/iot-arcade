@@ -1,20 +1,11 @@
-// The arcade-style main menu: one cabinet per game, in Nova Squadron's colours.
-function neonText(ctx, str, x, y, size, color, glow = 0, weight = 700, font = TITLE_FONT) {
-  ctx.font = `${weight} ${size}px ${font}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.shadowColor = color;
-  ctx.shadowBlur = glow;
-  ctx.fillStyle = color;
-  ctx.fillText(str, x, y);
-  ctx.shadowBlur = 0;
-}
-
-// Pixel art: each letter is one coloured square, "." is empty
-const PALETTE = { y: '#ffd23f', o: '#ff8c32', w: '#ffffff', c: '#4fe3ff', b: '#3a6df0', p: '#a77bff', g: '#8b93ad', r: '#ff4d6d', n: '#b9845a', d: '#7a5134', k: '#20140c', e: '#3fbf5a', f: '#1f7a3a', l: '#c9f27a' };
+// Full-viewport HTML arcade cabinet grid with crisp pixel-art sprites.
+const PALETTE = {
+  y: '#ffd23f', o: '#ff8c32', w: '#ffffff', c: '#4fe3ff', b: '#3a6df0',
+  p: '#a77bff', g: '#8b93ad', r: '#ff4d6d', n: '#b9845a', d: '#7a5134',
+  k: '#20140c', e: '#3fbf5a', f: '#1f7a3a', l: '#c9f27a',
+};
 
 const SPRITES = {
-  // five start lamps on a gantry, over a chequered line
   quickdraw: [
     '............',
     'gggggggggggg',
@@ -57,181 +48,162 @@ const SPRITES = {
     '....o..o....',
     '....r..r....',
   ],
+  spraywall: [
+    '....cccc....',
+    '....c..c....',
+    '...yyyyyy...',
+    '..ywwwwwwy..',
+    '..ywwwwwwy..',
+    '..ywwwwwwy..',
+    '..ywwwwwwy..',
+    '..ywwwwwwy..',
+    '..ywwwwwwy..',
+    '..ywwwwwwy..',
+    '...yyyyyy...',
+    '............',
+  ],
+  circle: [
+    '....cccc....',
+    '..cc....cc..',
+    '.c........c.',
+    'c..........c',
+    'c..........c',
+    'c..........c',
+    'c..........c',
+    'c..........c',
+    'c..........c',
+    '.c........c.',
+    '..cc....cc..',
+    '....cccc....',
+  ],
+  whack: [
+    '............',
+    '..nn....nn..',
+    '.nnnnnnnnnn.',
+    'nnnnnnnnnnnn',
+    'nnkknnnnkknn',
+    'nnkknnnnkknn',
+    'nnnnnnnnnnnn',
+    'nnnnnkknnnnn',
+    'nnnnnnnnnnnn',
+    '.nnnnnnnnnn.',
+    '..nnnnnnnn..',
+    '............',
+  ],
+  pong: [
+    '............',
+    '............',
+    '..cc....ww..',
+    '..cc...ww...',
+    '..cc..ww....',
+    '..cc.ww.....',
+    '..ccww......',
+    '..ccw.......',
+    '..cc........',
+    '............',
+    '............',
+    '............',
+  ],
 };
+// croc chasing the capybara
+SPRITES.chomp = CHOMP_ART.croc(false).map((row, i) => row + '..' + CHOMP_ART.capy(true, false)[i]);
 
 function sprite(ctx, rows, cx, cy, px) {
   const left = cx - (rows[0].length * px) / 2, top = cy - (rows.length * px) / 2;
   rows.forEach((row, r) => [...row].forEach((ch, c) => {
     if (ch === '.') return;
     ctx.fillStyle = PALETTE[ch];
-    ctx.fillRect(left + c * px, top + r * px, px + 0.5, px + 0.5);   // overlap hides seams
+    ctx.fillRect(left + c * px, top + r * px, px + 0.5, px + 0.5);
   }));
 }
 
-// a croc chasing the capybara
-SPRITES.chomp = CHOMP_ART.croc(false).map((row, i) => row + '..' + CHOMP_ART.capy(true, false)[i]);
+const NEON = {
+  quickdraw: COLORS.accent,
+  lantern: COLORS.good,
+  nova: COLORS.cool,
+  chomp: '#ff7ad9',
+  spraywall: '#7dffb0',
+  circle: '#4fe3ff',
+  whack: '#ffb238',
+  pong: '#ff8c32',
+};
 
-const NEON = { quickdraw: COLORS.accent, lantern: COLORS.good, nova: COLORS.cool, chomp: '#ff7ad9' };
-const GENRE = { quickdraw: 'REACTION', lantern: 'FLYING', nova: 'SPACE COMBAT', chomp: 'MAZE CHASE' };
+const GENRE = {
+  quickdraw: 'REACTION',
+  lantern: 'FLYING',
+  nova: 'SPACE COMBAT',
+  chomp: 'MAZE CHASE',
+  spraywall: 'FREE PAINT',
+  circle: 'ACCURACY',
+  whack: 'REFLEX',
+  pong: 'ARCADE VS CPU',
+};
 
-// Cabinets in a row, with two buttons underneath
-const MENU = [
-  ...GAMES.map((g, i) => ({ x: 30 + i * 225, y: 138, w: 210, h: 298 })),
-  { x: 200, y: 450, w: 270, h: 46 },   // high scores
-  { x: 490, y: 450, w: 270, h: 46 },   // switch user
-  { x: 14, y: 480, w: 48, h: 48 },     // settings (gear)
-  { x: 898, y: 480, w: 48, h: 48 },    // sound
-];
+const MenuUI = (() => {
+  const grid = document.getElementById('cabinet-grid');
+  let cards = [];
 
-// floor grid running towards the player
-function drawFloor(ctx, t) {
-  const horizon = 360;
-  ctx.strokeStyle = '#4fe3ff30';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let i = -12; i <= 12; i++) {
-    ctx.moveTo(W / 2 + i * 30, horizon);
-    ctx.lineTo(W / 2 + i * 170, H);
+  function hiText(gameId) {
+    const best = Scores.top(gameId);
+    return best ? `HI  ${best.name.slice(0, 10)}  ${best.best[gameId]}` : 'HI  ------';
   }
-  for (let i = 0; i < 9; i++) {
-    const k = ((i + ((t * 0.6) % 1)) / 9) ** 2;
-    const y = horizon + k * (H - horizon);
-    ctx.moveTo(0, y);
-    ctx.lineTo(W, y);
+
+  function renderSpriteCanvas(rows) {
+    const c = document.createElement('canvas');
+    const px = 6;
+    c.width = rows[0].length * px;
+    c.height = rows.length * px;
+    c.className = 'cab-sprite';
+    const cx = c.getContext('2d');
+    sprite(cx, rows, c.width / 2, c.height / 2, px);
+    return c;
   }
-  ctx.stroke();
-}
 
-function drawCabinet(ctx, game, box, on, t) {
-  const { x, w, h } = box, y = box.y - (on ? 6 : 0), cx = x + w / 2, neon = NEON[game.id];
+  function build(onPick) {
+    grid.innerHTML = '';
+    cards = GAMES.map((game, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cab';
+      btn.setAttribute('role', 'listitem');
+      btn.style.setProperty('--neon', NEON[game.id] || COLORS.cool);
 
-  // body
-  ctx.shadowColor = neon;
-  ctx.shadowBlur = on ? 28 : 0;
-  ctx.fillStyle = COLORS.panel;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, [22, 22, 6, 6]);
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = on ? neon : COLORS.line;
-  ctx.lineWidth = on ? 4 : 2;
-  ctx.stroke();
+      const marquee = document.createElement('div');
+      marquee.className = 'cab-marquee';
+      marquee.textContent = game.name;
 
-  // lit marquee with the game name
-  ctx.fillStyle = on ? neon : '#131d36';
-  ctx.fillRect(x + 10, y + 12, w - 20, 34);
-  neonText(ctx, game.name.toUpperCase(), cx, y + 30, 14, on ? COLORS.bg : neon);
+      const crt = document.createElement('div');
+      crt.className = 'cab-crt';
+      crt.appendChild(renderSpriteCanvas(SPRITES[game.id]));
+      const genre = document.createElement('div');
+      genre.className = 'cab-genre';
+      genre.textContent = GENRE[game.id] || '';
+      crt.appendChild(genre);
 
-  // screen with scanlines
-  ctx.fillStyle = '#050410';
-  ctx.beginPath();
-  ctx.roundRect(x + 16, y + 56, w - 32, 146, 10);
-  ctx.fill();
-  const art = SPRITES[game.id];
-  sprite(ctx, art, cx, y + 121 + (on && !calm ? Math.round(Math.sin(t * 4) * 4) : 0), art[0].length > 12 ? 6 : 8);
-  neonText(ctx, GENRE[game.id], cx, y + 188, 11, neon);
-  ctx.fillStyle = '#00000055';
-  for (let line = y + 58; line < y + 200; line += 4) ctx.fillRect(x + 16, line, w - 32, 1);
+      const deck = document.createElement('div');
+      deck.className = 'cab-deck';
+      deck.innerHTML = '<span class="cab-joy"></span><span class="cab-btns"><i></i><i></i></span>';
 
-  // control panel: joystick and two buttons
-  ctx.fillStyle = '#131d36';
-  ctx.fillRect(x + 6, y + 212, w - 12, 46);
-  const tilt = on && !calm ? Math.sin(t * 3) * 7 : 0;
-  ctx.strokeStyle = '#8b93ad';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(x + 70, y + 244);
-  ctx.lineTo(x + 70 + tilt, y + 226);
-  ctx.stroke();
-  circle(ctx, x + 70 + tilt, y + 224, 9, '#ff4d6d');
-  circle(ctx, x + w - 92, y + 236, 9, '#4fe3ff');
-  circle(ctx, x + w - 62, y + 230, 9, '#ffd23f');
+      const hi = document.createElement('div');
+      hi.className = 'cab-hi';
+      hi.textContent = hiText(game.id);
 
-  // best score
-  const best = Scores.top(game.id);
-  neonText(ctx, best ? `HI  ${best.name.slice(0, 10)}  ${best.best[game.id]}` : 'HI  ------', cx, y + 278, 16, on ? COLORS.text : COLORS.dim, 0, 700, BODY_FONT);
-}
-
-// speaker icon in the bottom-right corner; crossed out when muted
-function drawSoundIcon(ctx, on) {
-  const b = MENU[MENU.length - 1], x = b.x, y = b.y;
-  ctx.fillStyle = on ? COLORS.accent : COLORS.panel;
-  ctx.beginPath();
-  ctx.roundRect(x, y, b.w, b.h, 10);
-  ctx.fill();
-  ctx.strokeStyle = COLORS.accent;
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  const ink = on ? COLORS.bg : COLORS.accent;
-  ctx.fillStyle = ink;
-  ctx.beginPath();
-  [[10, 19], [17, 19], [26, 11], [26, 37], [17, 29], [10, 29]].forEach(([px, py]) => ctx.lineTo(x + px, y + py));
-  ctx.fill();
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  if (Sound.on) {
-    ctx.arc(x + 27, y + 24, 6, -0.9, 0.9);
-    ctx.moveTo(x + 33, y + 13);
-    ctx.arc(x + 27, y + 24, 12, -0.9, 0.9);
-  } else {
-    ctx.moveTo(x + 31, y + 18);
-    ctx.lineTo(x + 41, y + 30);
-    ctx.moveTo(x + 41, y + 18);
-    ctx.lineTo(x + 31, y + 30);
+      btn.append(marquee, crt, deck, hi);
+      btn.addEventListener('pointerenter', () => setSelected(i));
+      btn.addEventListener('click', () => onPick(game, i));
+      grid.appendChild(btn);
+      return { btn, hi, game };
+    });
+    setSelected(0);
   }
-  ctx.stroke();
-}
 
-// gear icon in the bottom-left corner
-function drawGearIcon(ctx, b, picked) {
-  const cx = b.x + b.w / 2, cy = b.y + b.h / 2, ink = picked ? COLORS.bg : COLORS.accent;
-  ctx.fillStyle = picked ? COLORS.accent : COLORS.panel;
-  ctx.beginPath();
-  ctx.roundRect(b.x, b.y, b.w, b.h, 10);
-  ctx.fill();
-  ctx.strokeStyle = COLORS.accent;
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.fillStyle = ink;
-  ctx.beginPath();
-  for (let i = 0; i < 32; i++) {             // eight square teeth
-    const a = (i / 32) * Math.PI * 2, r = i % 4 < 2 ? 16 : 11.5;
-    ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+  function setSelected(idx) {
+    cards.forEach((c, i) => c.btn.classList.toggle('selected', i === idx));
   }
-  ctx.closePath();
-  ctx.moveTo(cx + 5, cy);
-  ctx.arc(cx, cy, 5, 0, Math.PI * 2, true);  // hole in the middle
-  ctx.fill('evenodd');
-}
 
-function drawMenu(ctx, choice) {
-  const t = performance.now() / 1000;
-  drawFloor(ctx, calm ? 0 : t);
+  function refreshScores() {
+    cards.forEach((c) => { c.hi.textContent = hiText(c.game.id); });
+  }
 
-  neonText(ctx, 'IOT ARCADE', W / 2, 62, 48, COLORS.accent, 22, 900);
-  if (calm || t % 1 < 0.65) neonText(ctx, 'SELECT YOUR GAME', W / 2, 108, 14, COLORS.cool, 10);
-
-  GAMES.forEach((game, i) => drawCabinet(ctx, game, MENU[i], i === choice, t));
-
-  if (Pilot.current) neonText(ctx, `PILOT: ${Pilot.current.name.toUpperCase()}`, 130, 30, 16, COLORS.dim, 0, 700, BODY_FONT);
-  ['HIGH SCORES', 'SWITCH USER'].forEach((label, i) => {
-    const b = MENU[GAMES.length + i], on = choice === GAMES.length + i;
-    ctx.shadowColor = COLORS.accent;
-    ctx.shadowBlur = on ? 22 : 0;
-    ctx.fillStyle = on ? COLORS.accent : COLORS.panel;
-    ctx.beginPath();
-    ctx.roundRect(b.x, b.y, b.w, b.h, 23);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = COLORS.accent;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    neonText(ctx, label, b.x + b.w / 2, b.y + 24, 16, on ? COLORS.bg : COLORS.accent);
-  });
-
-  const s = MENU[GAMES.length + 2], picked = choice === GAMES.length + 2;
-  drawGearIcon(ctx, s, picked);
-
-  neonText(ctx, Input.stick ? 'JOYSTICK OR TILT: MOVE     CLICK: PLAY' : 'ARROWS / D-PAD: MOVE     ENTER / X: PLAY     ESP32: TAP = NEXT, HOLD = PLAY', W / 2, H - 18, 15, COLORS.dim, 0, 600, BODY_FONT);
-}
+  return { build, setSelected, refreshScores };
+})();
