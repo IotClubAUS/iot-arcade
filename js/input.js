@@ -30,12 +30,14 @@ const Input = (() => {
   let espMenu = false;     // this press has already opened the menu
   let stickDir = { x: 0, y: 0 };
   let rx = null;
+  let serial = null;      // the open USB cable link, if any: { port, writer, timers }
   let writing = Promise.resolve();
 
   const api = {
     mode: 'menu',          // 'menu': tap = next, hold = select. 'game': press = a
     device: 'keyboard',    // last device used
     esp: false,            // ESP32 connected
+    wired: false,          // ... over the USB cable instead of Bluetooth
     onStatus: () => {},
     onButton: () => {},    // raw ESP32 press (true) and release (false)
     onSpray: () => {},     // Spray Wall ESP32 trigger (true = spraying)
@@ -134,9 +136,80 @@ const Input = (() => {
   }
 
   api.send = (cmd) => {
-    if (!api.esp || !rx) return;
+    if (!api.esp) return;
     const data = new TextEncoder().encode(cmd + '\n');
-    writing = writing.then(() => rx.writeValueWithoutResponse(data)).catch(() => {});
+    if (serial) writing = writing.then(() => serial.writer.write(data)).catch(() => {});
+    else if (rx) writing = writing.then(() => rx.writeValueWithoutResponse(data)).catch(() => {});
+  };
+
+  // The same protocol over the USB cable (Web Serial), no Bluetooth needed
+  function closeSerial(message) {
+    if (!serial) return;
+    const link = serial;
+    serial = null;
+    link.timers.forEach(clearInterval);
+    link.timers.forEach(clearTimeout);
+    try { link.writer.releaseLock(); } catch (e) { /* already gone */ }
+    link.port.close().catch(() => {});
+    api.esp = false;
+    api.wired = false;
+    api.stick = false;
+    espDownAt = 0;
+    onStick(0, 0);
+    api.onStatus(message);
+  }
+
+  api.connectSerial = async () => {
+    if (!navigator.serial) {
+      api.onStatus('This browser has no Web Serial. Use Chrome or Edge, or connect over Bluetooth.');
+      return;
+    }
+    if (serial) return closeSerial('USB disconnected.');
+    try {
+      api.onStatus('Choose the ESP32 USB port in the list (close the Serial Monitor first).');
+      const port = await navigator.serial.requestPort();
+      await port.open({ baudRate: 115200 });
+      // some boards reset when the port opens, so do not hold the reset lines
+      await port.setSignals({ dataTerminalReady: false, requestToSend: false }).catch(() => {});
+      serial = { port, writer: port.writable.getWriter(), timers: [] };
+      api.esp = true;
+      api.wired = true;
+      api.spray = false;
+      let replied = false, tries = 0;
+      // the board may restart as the port opens, so say hello until it answers
+      const hello = setInterval(() => {
+        if (replied || ++tries > 8) return clearInterval(hello);
+        api.send('HELLO');
+        api.send('SENSORS');
+        api.send('MODE menu');
+      }, 1000);
+      serial.timers.push(hello, setInterval(() => api.send('PING'), 1000));
+      api.onStatus('ESP32 connected over USB. Selecting any game switches modes automatically.');
+      const reader = port.readable.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      (async () => {
+        try {
+          for (;;) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop();
+            for (const l of lines) {
+              const text = l.trim();
+              if (text === 'STICK' || text.startsWith('ERR') || text.startsWith('HELLO')) replied = true;
+              onLine(text);
+            }
+          }
+        } catch (e) { /* cable pulled */ }
+        reader.releaseLock?.();
+        closeSerial('ESP32 USB disconnected. Press USB to reconnect.');
+      })();
+    } catch (err) {
+      serial = null;
+      api.onStatus(`Could not open the USB port (${err.message}). Close the Serial Monitor and try again.`);
+    }
   };
 
   api.connectESP = async () => {

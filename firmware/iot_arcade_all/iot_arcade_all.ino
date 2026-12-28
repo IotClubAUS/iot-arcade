@@ -42,6 +42,9 @@
  *   JERK <1..100>        -> Capy Hop only: a quick jerk of the board, bigger number = bigger hop
  *   FLICK                -> sharp gyro flick (tilt games only)
  *
+ * Wired: plug the USB cable in, close the Serial Monitor and press USB in the website's top bar.
+ *   The same lines go over Serial at 115200 baud, no Bluetooth needed.
+ *
  * Arduino IDE:
  *   - Board: "ESP32 Dev Module" (or "ESP32C3 Dev Module" with USB CDC On Boot)
  *   - Core: esp32 by Espressif Systems (no extra libraries needed)
@@ -121,6 +124,12 @@ bool hasStick = false, hasGyro = false;
 int midX = 2048, midY = 2048;
 float zeroX = 0, zeroY = 0;
 int sentX = 0, sentY = 0;
+// USB cable link: the website talks to the same protocol over Serial (Web Serial) and pings every second
+bool usb = false;
+unsigned long lastUsb = 0;
+String usbLine;
+bool linked() { return connected || usb; }
+
 unsigned long lastSample = 0, lastSent = 0, lastFlick = 0, lastJerk = 0, prevTiltAt = 0;
 float prevTiltY = 0;
 
@@ -140,7 +149,8 @@ void send(const String& s) {
       txChar->notify();
     }
   }
-  Serial.println("-> " + s);
+  if (usb) Serial.println(s);   // the website reads these lines as they are
+  else Serial.println("-> " + s);
 }
 
 bool isSprayMode() {
@@ -156,7 +166,7 @@ bool readAnyButton() {
 }
 
 void updateStatusLed(unsigned long now) {
-  if (!connected) {
+  if (!linked()) {
     if (now - lastBlinkMs >= 450) {
       lastBlinkMs = now;
       blinkState = !blinkState;
@@ -239,14 +249,19 @@ int shape(float value) {
   return abs(n) < 12 ? 0 : n;
 }
 
-// Spray Wall, Circle and Whack move a cursor: the gyro moves it (inverted in Spray Wall and Whack, since it is
+// Spray Wall, Circle and Whack move a cursor: the gyro moves it (inverted in Spray Wall, since it is
 // a screen), the joystick still works too, and while the button is held (LED on) the website's camera
 // follows the LED instead.
 bool cursorGame() {
   return currentMode == "spraywall" || currentMode == "circle" || currentMode == "whack";
 }
 bool invertTilt() {
-  return currentMode == "spraywall" || currentMode == "whack";
+  return currentMode == "spraywall";
+}
+
+// Capy Chomp and Nova Squadron use the joystick and the button only, never the gyro
+bool joyOnly() {
+  return currentMode == "chomp" || currentMode == "nova";
 }
 
 // These games are steered by tilting the board. Everything else, menus included, uses the joystick.
@@ -296,7 +311,7 @@ void pollSensors(unsigned long now) {
 
     // a flick only counts in the tilt games (or on a board with no joystick)
     float gx = v[4] / 65.5f, gy = v[5] / 65.5f, gz = v[6] / 65.5f;
-    if ((tiltGame() || !hasStick) && sqrtf(gx * gx + gy * gy + gz * gz) > FLICK_DPS && now - lastFlick > 400) {
+    if (!joyOnly() && (tiltGame() || !hasStick) && sqrtf(gx * gx + gy * gy + gz * gz) > FLICK_DPS && now - lastFlick > 400) {
       lastFlick = now;
       if (armed) hit();
       else send("FLICK");
@@ -304,8 +319,8 @@ void pollSensors(unsigned long now) {
   }
 
   // pick the sensor for this game; a board missing one falls back to the other
-  bool useJoy = hasStick && (!tiltGame() || !hasGyro || cursorGame());
-  bool useTilt = hasGyro && (tiltGame() || !hasStick);
+  bool useJoy = hasStick && (!tiltGame() || !hasGyro || cursorGame() || joyOnly());
+  bool useTilt = hasGyro && !joyOnly() && (tiltGame() || !hasStick);
   int x = 0, y = 0;
   if (useJoy) { x = jx; y = jy; }
   if (useTilt) {
@@ -330,7 +345,7 @@ void setMode(String mode) {
   armed = false;
   if (currentMode == "quickdraw") writeLed(false);
   else if (isSprayMode()) writeLed(lastBtnPressed);
-  else writeLed(connected);
+  else writeLed(linked());
   Serial.println("[MODE] " + currentMode);
   send("MODE " + currentMode);
 }
@@ -338,7 +353,7 @@ void setMode(String mode) {
 void handle(String cmd) {
   cmd.trim();
   if (!cmd.length()) return;
-  Serial.println("<- " + cmd);
+  if (cmd != "PING") Serial.println("<- " + cmd);
   String upper = cmd;
   upper.toUpperCase();
 
@@ -433,6 +448,24 @@ void pollLink() {
   }
   char ch;
   while (xQueueReceive(rxQueue, &ch, 0) == pdTRUE) readChar(ch);
+
+  // wired: lines typed or sent over the USB cable
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\n') {
+      lastUsb = millis();
+      usb = true;
+      handle(usbLine);
+      usbLine = "";
+    } else if (c != '\r' && usbLine.length() < 120) usbLine += c;
+  }
+  if (usb && millis() - lastUsb > 4000) {   // the website stopped pinging: cable out or page closed
+    usb = false;
+    armed = false;
+    streaming = false;
+    currentMode = "menu";
+    writeLed(false);
+  }
 }
 
 // ---------------------------------------------------------------- main

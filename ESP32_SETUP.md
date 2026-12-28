@@ -67,7 +67,7 @@ Safari, Firefox and iPhones don't support Web Bluetooth.
 | Quickdraw | click on DRAW | not used |
 | Capy Hop | click to start | jerk the board to hop (harder = bigger hop) |
 | Capy Chomp | steer with the joystick | not used |
-| Whack | move the cursor with the joystick, click | tilt works too (inverted) |
+| Whack | move the cursor with the joystick, click | tilt works too |
 | Pong | click to serve | tilt to move the paddle |
 | Circle | push to move the reticle, click | tilt works too |
 | Nova Squadron | push to fly, click for ion pulse | not used |
@@ -118,3 +118,7 @@ Set the boost to 5 V before connecting the board. Switch the battery off before 
 | Tilting does nothing | The Serial Monitor should say `Gyro found` at start. If not, check SDA and SCL. |
 | LED is on when it should be off | Flip `LED_ACTIVE_LOW`. |
 | Several boards in one room | Give each a different name in `BLEDevice::init("esp32game")`, and match it in `js/input.js` (`filters: [{ name: 'esp32game' }]`). |
+
+## Wired (USB cable)
+
+No Bluetooth needed: plug the ESP32 in, close the Arduino Serial Monitor, and press **USB** in the arcade's top bar (Chrome or Edge). Pick the ESP32's port. It uses the same sketch and the same controls. The site pings the board every second; unplug the cable or close the page and the board goes back to waiting after a few seconds.

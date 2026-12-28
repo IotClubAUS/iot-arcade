@@ -29,6 +29,9 @@
         <span class="dot dot-dim" id="cam-dot"></span>
         <span id="cam-label">Camera</span>
       </button>
+      <button id="connect-usb" class="tb-btn" type="button" title="Connect the ESP32 with the USB cable (no Bluetooth)">
+        <span id="usb-label">USB</span>
+      </button>
       <button id="connect" class="tb-btn tb-primary" type="button" title="Connect ESP32 controller">
         <span class="dot dot-dim" id="esp-dot"></span>
         <span id="esp-label">Connect ESP32</span>
@@ -108,7 +111,7 @@
           <button type="button" id="guide-close" class="tb-btn">Close</button>
         </header>
         <div id="guide-body" tabindex="0">
-          <p class="hint">Flash one sketch for every game. Connect once via <b>Connect ESP32</b> in the top bar — selecting a game automatically switches the ESP32 mode.</p>
+          <p class="hint">Flash one sketch for every game. Connect once via <b>Connect ESP32</b> in the top bar — selecting a game automatically switches the ESP32 mode. Connected by cable? Press <b>USB</b> instead (Chrome or Edge, close the Serial Monitor first) — no Bluetooth needed.</p>
 
           <h2>Firmware (All Games)</h2>
           <p>Download and flash: <code>firmware/iot_arcade_all/iot_arcade_all.ino</code> (<a href="firmware/iot_arcade_all/iot_arcade_all.ino" target="_blank" rel="noopener">direct download</a>).</p>
@@ -140,7 +143,7 @@
             <tr><td>Quickdraw</td><td>click on DRAW</td><td>not used</td></tr>
             <tr><td>Capy Hop</td><td>click to start</td><td>jerk the board to hop (harder = bigger hop)</td></tr>
             <tr><td>Capy Chomp</td><td>steer with the joystick</td><td>not used</td></tr>
-            <tr><td>Whack</td><td>move the cursor with the joystick, click</td><td>tilt to move it too (inverted)</td></tr>
+            <tr><td>Whack</td><td>move the cursor with the joystick, click</td><td>tilt to move it too</td></tr>
             <tr><td>Pong</td><td>click to serve</td><td>tilt to move the paddle</td></tr>
             <tr><td>Nova Squadron</td><td>fly with the joystick, click to pulse</td><td>not used</td></tr>
             <tr><td>Spray Wall</td><td>move the reticle with the joystick, hold click</td><td>tilt to move it too (inverted); with Camera on, the reticle follows the bright red LED while you hold click</td></tr>
@@ -158,7 +161,7 @@
             <button type="button" class="switch" role="switch" aria-checked="true" aria-label="Capy Chomp life-lost photo" data-opt="photo"><i></i></button>
           </div>
         </div>
-        <footer class="guide-foot"><span id="app-version" title="Arcade version">v0.5</span></footer>
+        <footer class="guide-foot"><span id="app-version" title="Arcade version">v0.7</span></footer>
       </div>
     </section>
 

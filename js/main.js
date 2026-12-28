@@ -1,7 +1,7 @@
 // Full-viewport IoT Arcade shell: persistent top bar (ESP32, Camera, Pilot, Gallery, Scores)
 // + responsive 4x2 game menu + canvas games (Quickdraw, Capy Hop, Capy Chomp) + embedded games.
 // Arcade version shown at the bottom right of Settings. Add 0.1 here each time you release an update.
-const APP_VERSION = '0.5';
+const APP_VERSION = '0.7';
 document.getElementById('app-version').textContent = `v${APP_VERSION}`;
 
 const stageEl = document.getElementById('stage');
@@ -98,7 +98,7 @@ function syncEspUi() {
     connectBtn.classList.add('tb-connected');
     connectBtn.classList.remove('tb-primary');
     espDot.className = 'dot dot-live';
-    espLabel.textContent = Input.spray ? 'IoT-SprayCan' : 'esp32game';
+    espLabel.textContent = Input.spray ? 'IoT-SprayCan' : Input.wired ? 'esp32game (USB)' : 'esp32game';
   } else {
     connectBtn.classList.remove('tb-connected');
     connectBtn.classList.add('tb-primary');
@@ -150,7 +150,7 @@ function checkIn(then) {
 const tellFrame = (msg) => frameEl.contentWindow?.postMessage(msg, '*');
 
 function openEmbedded(meta) {
-  const esp = Input.device === 'esp32' || Input.device === 'stick' ? `&esp=1${Input.stick ? '&stick=1' : ''}` : '';
+  const esp = Input.esp && Input.stick || Input.device === 'esp32' || Input.device === 'stick' ? `&esp=1${Input.stick ? '&stick=1' : ''}` : '';
   const base = meta.href.endsWith('/') ? `${meta.href}index.html` : meta.href;
   frameEl.src = `${base}?embed=1${meta.query || ''}${esp}`;
   frameEl.title = meta.name || 'IoT Arcade';
@@ -461,6 +461,10 @@ pilotBtn.addEventListener('click', () => checkIn(() => toMenu()));
 soundBtn.addEventListener('click', toggleSound);
 fsBtn.addEventListener('click', toggleBrowserFullscreen);
 
+document.getElementById('connect-usb').addEventListener('click', (e) => {
+  e.target.blur();
+  Input.connectSerial();
+});
 connectBtn.addEventListener('click', (e) => {
   e.target.blur();
   Input.connectESP();
