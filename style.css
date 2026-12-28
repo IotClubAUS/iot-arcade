@@ -541,6 +541,7 @@ a { color: var(--cyan); }
 }
 
 /* ------------------------------------------------------------ settings switches */
+.guide-foot { flex: none; display: flex; justify-content: flex-end; padding: 8px 22px 10px; border-top: 1px solid var(--line); color: var(--dim); font: 600 13px Orbitron, monospace; letter-spacing: 0.08em; }
 #guide-body .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 #guide-body .setting-row small { display: block; color: var(--dim); font-size: 14px; }
 .switch { position: relative; flex: none; width: 58px; height: 32px; padding: 0; border: 2px solid var(--line); border-radius: 16px; background: #2a3350; cursor: pointer; transition: background 0.18s; }

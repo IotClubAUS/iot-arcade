@@ -108,16 +108,6 @@
           <button type="button" id="guide-close" class="tb-btn">Close</button>
         </header>
         <div id="guide-body" tabindex="0">
-          <h2>Settings</h2>
-          <div class="setting-row">
-            <span>Pong cabinet <small>show Pong on the menu</small></span>
-            <button type="button" class="switch" role="switch" aria-checked="true" aria-label="Show Pong on the menu" data-opt="pong"><i></i></button>
-          </div>
-          <div class="setting-row">
-            <span>Capy Chomp life-lost photo <small>pops up when a croc catches you</small></span>
-            <button type="button" class="switch" role="switch" aria-checked="true" aria-label="Capy Chomp life-lost photo" data-opt="photo"><i></i></button>
-          </div>
-
           <p class="hint">Flash one sketch for every game. Connect once via <b>Connect ESP32</b> in the top bar — selecting a game automatically switches the ESP32 mode.</p>
 
           <h2>Firmware (All Games)</h2>
@@ -157,7 +147,18 @@
             <tr><td>Circle</td><td>push to move the reticle, click</td><td>not used</td></tr>
           </table>
           <p>Capy Hop, Capy Chomp, Whack and Pong are steered by tilting the board. Everything else, menus included, uses the joystick. A board with no joystick uses the gyro everywhere.</p>
+
+          <h2>Settings</h2>
+          <div class="setting-row">
+            <span>Pong cabinet <small>show Pong on the menu</small></span>
+            <button type="button" class="switch" role="switch" aria-checked="true" aria-label="Show Pong on the menu" data-opt="pong"><i></i></button>
+          </div>
+          <div class="setting-row">
+            <span>Capy Chomp life-lost photo <small>pops up when a croc catches you</small></span>
+            <button type="button" class="switch" role="switch" aria-checked="true" aria-label="Capy Chomp life-lost photo" data-opt="photo"><i></i></button>
+          </div>
         </div>
+        <footer class="guide-foot"><span id="app-version" title="Arcade version">v0.1</span></footer>
       </div>
     </section>
 

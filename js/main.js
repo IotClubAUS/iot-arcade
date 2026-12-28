@@ -1,5 +1,9 @@
 // Full-viewport IoT Arcade shell: persistent top bar (ESP32, Camera, Pilot, Gallery, Scores)
 // + responsive 4x2 game menu + canvas games (Quickdraw, Capy Hop, Capy Chomp) + embedded games.
+// Arcade version shown at the bottom right of Settings. Add 0.1 here each time you release an update.
+const APP_VERSION = '0.1';
+document.getElementById('app-version').textContent = `v${APP_VERSION}`;
+
 const stageEl = document.getElementById('stage');
 const bgCanvas = document.getElementById('bg-canvas');
 const bgCtx = bgCanvas.getContext('2d');
