@@ -246,8 +246,11 @@ void pollSensors(unsigned long now) {
   lastSample = now;
   int jx = 0, jy = 0, tx = 0, ty = 0;   // joystick and tilt, -100..100
   if (hasStick) {
-    jx = shape((analogRead(JOY_X_PIN) - midX) / 1700.0f);
-    jy = shape((analogRead(JOY_Y_PIN) - midY) / 1700.0f);
+    int rx = shape((analogRead(JOY_X_PIN) - midX) / 1700.0f);
+    int ry = shape((analogRead(JOY_Y_PIN) - midY) / 1700.0f);
+    // turn the stick a quarter turn anticlockwise: what was south now reads east, north reads west
+    jx = ry;
+    jy = -rx;
   }
   int16_t v[7];
   if (hasGyro && readGyro(v)) {

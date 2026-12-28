@@ -236,7 +236,9 @@ function drawCapybara(ctx, x, y, tilt, spin) {
 function lanternHop() {
   const X = 240, R = 16, GAP = 170, WIDTH = 80, SPACING = 320;
   let y = H / 2, vy = 0, started = false, t = 0;
-  let steering = false;   // ESP32 tilt flies the capybara; keyboard, mouse and a one-button board still hop
+  let steering = false;   // ESP32 jerks hop the capybara; keyboard, mouse and a one-button board still hop
+  const jerk = [];        // recent tilt samples, to spot a jerk upward
+  let lastHop = -1;
   const reeds = [];
   const addReed = (x) => reeds.push({ x, gap: rand(120, H - 120), passed: false });
   for (let i = 0; i < 3; i++) addReed(W + i * SPACING);
@@ -251,10 +253,20 @@ function lanternHop() {
       if (presses.some((p) => ['keyboard', 'controller', 'pointer'].includes(p.device))) steering = false;
       else if (Input.stick && (Math.abs(lean) > 0.25 || presses.some((p) => p.device === 'stick'))) steering = true;
       if (steering) {
-        // press the button to start, then tilt: -y climbs, +y dives. A slow sink when level keeps you steering.
+        // press the button to start, then jerk the board up (-y) to hop: the harder and faster the jerk,
+        // the bigger the hop. Gravity pulls the capybara down between jerks.
         if (presses.some((p) => p.action === 'a')) started = true;
         if (!started) return;
-        vy += (lean * 380 + 40 - vy) * Math.min(1, 10 * dt);
+        jerk.push({ t, lean });
+        while (jerk.length && t - jerk[0].t > 0.25) jerk.shift();
+        const drop = Math.max(...jerk.map((s) => s.lean)) - lean;   // how far -y moved in the last quarter second
+        if (drop > 0.3 && t - lastHop > 0.12) {
+          lastHop = t;
+          jerk.length = 0;
+          vy = -(260 + Math.min(1, drop / 1.2) * 400);
+          Sound.hop();
+        }
+        vy += 1300 * dt;
       } else {
         if (presses.some((p) => p.action === 'a' || p.action === 'up')) {
           started = true;
@@ -299,7 +311,7 @@ function lanternHop() {
       // the turbine spins faster while climbing
       drawCapybara(ctx, X, y, Math.max(-0.3, Math.min(0.4, vy / 1400)), t * (vy < 0 ? 24 : 12));
       text(ctx, String(game.score), W / 2, 50, 48);
-      if (!started) text(ctx, Input.stick ? 'Press the button to start, then tilt' : 'Press to hop', W / 2, H / 2 + 90, 28, COLORS.accent);
+      if (!started) text(ctx, Input.stick ? 'Press the button, then jerk the board up to hop' : 'Press to hop', W / 2, H / 2 + 90, 28, COLORS.accent);
     },
   };
   return game;
