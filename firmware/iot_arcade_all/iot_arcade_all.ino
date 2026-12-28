@@ -37,7 +37,7 @@
  * Events sent to website:
  *   BTN DOWN / BTN UP    -> press/release (menu nav, hop, pulse, spray/hit/paddle trigger)
  *   HIT <ms>             -> Quickdraw reaction time measured on-chip
- *   AX <x> <y>           -> -100..100 steering axes. Capy Hop, Whack and Pong are steered by
+ *   AX <x> <y>           -> -100..100 steering axes. Capy Hop, Spray Wall, Whack and Pong are steered by
  *                           the gyro tilt; every other game and the menus use the joystick
  *   FLICK                -> sharp gyro flick (tilt games only)
  *
@@ -238,7 +238,7 @@ int shape(float value) {
 
 // These games are steered by tilting the board. Everything else, menus included, uses the joystick.
 bool tiltGame() {
-  return currentMode == "lantern" || currentMode == "whack" || currentMode == "pong";
+  return currentMode == "lantern" || currentMode == "spraywall" || currentMode == "whack" || currentMode == "pong";
 }
 
 void pollSensors(unsigned long now) {
