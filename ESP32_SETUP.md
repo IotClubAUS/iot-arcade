@@ -62,7 +62,7 @@ Safari, Firefox and iPhones don't support Web Bluetooth.
 
 | Where | Joystick | Gyro |
 |---|---|---|
-| Menus | push to move, click to select | not used |
+| Menus | push to move, click to select | tilt up/down picks the button (very up = first), click selects |
 | Name and ID | push to move, click to type | not used |
 | Quickdraw | click on DRAW | not used |
 | Capy Hop | click to start | jerk the board to hop (harder = bigger hop) |

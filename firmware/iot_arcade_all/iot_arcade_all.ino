@@ -39,6 +39,7 @@
  *   HIT <ms>             -> Quickdraw reaction time measured on-chip
  *   AX <x> <y>           -> -100..100 steering axes. Capy Hop, Pong, Circle, Whack and Spray Wall use
  *                           the gyro tilt (joystick too in the last three); the rest and the menus use the joystick
+ *   TILT <x> <y>         -> where the board is tilted, -100..100 (-y = up). The menus pick a button from it
  *   JERK <1..100>        -> Capy Hop only: a quick jerk of the board, bigger number = bigger hop
  *   FLICK                -> sharp gyro flick (tilt games only)
  *
@@ -98,7 +99,7 @@ const bool  TILT_FLIP_Y = false;
 const bool  TILT_SWAP   = true;
 const int   TILT_TURNS_CW = 1;     // turn the tilt directions this many quarter turns clockwise (0 to 3)
 // Bump this whenever the sketch changes in a way the website depends on (the site warns if the board is older)
-const int   FW_REV     = 6;
+const int   FW_REV     = 7;
 
 const float JERK_RATE  = 3.5f;    // tilt units per second (1 unit = TILT_FULL degrees) that counts as a jerk
 const float JERK_FULL  = 12.0f;    // a jerk this fast gives the biggest hop
@@ -128,6 +129,8 @@ bool hasStick = false, hasGyro = false;
 int midX = 2048, midY = 2048;
 float zeroX = 0, zeroY = 0;
 int sentX = 0, sentY = 0;
+int sentTiltX = 0, sentTiltY = 0;
+unsigned long lastTiltSent = 0;
 // USB cable link: the website talks to the same protocol over Serial (Web Serial) and pings every second
 bool usb = false;
 unsigned long lastUsb = 0;
@@ -298,6 +301,17 @@ void pollSensors(unsigned long now) {
     if (TILT_SWAP) { float t = ax; ax = ay; ay = t; }
     tx = shape(TILT_FLIP_X ? -ax : ax);
     ty = shape(TILT_FLIP_Y ? -ay : ay);
+
+    // The tilt position itself (no dead zone), sent in every mode: the menus pick a button by how far the board is
+    // tilted up or down. TILT <x> <y>, -100..100, -y = up.
+    int px = constrain((int)((TILT_FLIP_X ? -ax : ax) * 100), -100, 100);
+    int py = constrain((int)((TILT_FLIP_Y ? -ay : ay) * 100), -100, 100);
+    if ((abs(px - sentTiltX) >= 3 || abs(py - sentTiltY) >= 3) && now - lastTiltSent >= 60) {
+      lastTiltSent = now;
+      sentTiltX = px;
+      sentTiltY = py;
+      send("TILT " + String(px) + " " + String(py));
+    }
 
     // Capy Hop: a quick tilt (up and down are the other way round from before) sends JERK <strength 1..100>; faster = bigger hop
     if (invertTilt()) { tx = -tx; ty = -ty; }
