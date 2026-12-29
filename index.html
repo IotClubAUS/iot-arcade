@@ -6,7 +6,7 @@
   <title>IoT Arcade</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M9 0 3 9h4l-1 7 7-10H9z' fill='%23ffb238'/></svg>">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;900&family=Rajdhani:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=1.9">
+  <link rel="stylesheet" href="style.css?v=2.1">
 </head>
 <body>
   <header id="topbar">
@@ -170,13 +170,14 @@
             <button type="button" class="switch" role="switch" aria-checked="false" aria-label="Reverse up and down" data-opt="flipY"><i></i></button>
           </div>
         </div>
-        <footer class="guide-foot"><span id="app-version" title="Arcade version">v1.9</span></footer>
+        <footer class="guide-foot"><span id="app-version" title="Arcade version">v2.1</span></footer>
       </div>
     </section>
 
     <!-- Live control readout while a game runs: the button lights when pressed, the dot follows the stick or tilt -->
     <div id="input-hud" aria-hidden="true" hidden>
-      <div class="ih-item" id="ih-pad-wrap"><span class="ih-pad" id="ih-pad"><i id="ih-dot"></i></span><b id="ih-pad-label">STICK</b></div>
+      <div class="ih-item" id="ih-stick-wrap"><span class="ih-pad round" id="ih-stick"><i id="ih-stick-dot"></i></span><b>STICK</b></div>
+      <div class="ih-item" id="ih-pad-wrap"><span class="ih-pad" id="ih-pad"><i id="ih-dot"></i></span><b>TILT</b></div>
       <div class="ih-item" id="ih-btn-wrap"><span class="ih-btn" id="ih-btn"></span><b>BTN</b></div>
     </div>
 
@@ -198,13 +199,13 @@
     </aside>
   </main>
 
-  <script src="js/input.js?v=1.9"></script>
-  <script src="js/scores.js?v=1.9"></script>
-  <script src="js/sound.js?v=1.9"></script>
-  <script src="js/games.js?v=1.9"></script>
-  <script src="js/pilot.js?v=1.9"></script>
-  <script src="js/menu.js?v=1.9"></script>
-  <script src="js/camera.js?v=1.9"></script>
-  <script src="js/main.js?v=1.9"></script>
+  <script src="js/input.js?v=2.1"></script>
+  <script src="js/scores.js?v=2.1"></script>
+  <script src="js/sound.js?v=2.1"></script>
+  <script src="js/games.js?v=2.1"></script>
+  <script src="js/pilot.js?v=2.1"></script>
+  <script src="js/menu.js?v=2.1"></script>
+  <script src="js/camera.js?v=2.1"></script>
+  <script src="js/main.js?v=2.1"></script>
 </body>
 </html>

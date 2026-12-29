@@ -1,7 +1,7 @@
 // Full-viewport IoT Arcade shell: persistent top bar (ESP32, Camera, Pilot, Gallery, Scores)
 // + responsive 4x2 game menu + canvas games (Quickdraw, Capy Hop, Capy Chomp) + embedded games.
 // Arcade version shown at the bottom right of Settings. Add 0.1 here each time you release an update.
-const APP_VERSION = '1.9';
+const APP_VERSION = '2.1';
 document.getElementById('app-version').textContent = `v${APP_VERSION}`;
 
 const stageEl = document.getElementById('stage');
@@ -177,7 +177,9 @@ const hud = {
   pad: document.getElementById('ih-pad'),
   dot: document.getElementById('ih-dot'),
   padWrap: document.getElementById('ih-pad-wrap'),
-  padLabel: document.getElementById('ih-pad-label'),
+  stick: document.getElementById('ih-stick'),
+  stickDot: document.getElementById('ih-stick-dot'),
+  stickWrap: document.getElementById('ih-stick-wrap'),
   btnWrap: document.getElementById('ih-btn-wrap'),
   btn: document.getElementById('ih-btn'),
   held: false,
@@ -191,12 +193,18 @@ function updateHud(now) {
   const pip = document.getElementById('cam-pip');
   hud.el.style.bottom = `${pip.hidden ? 16 : pip.offsetHeight + 28}px`;
   const gyro = kinds.includes('gyro'), stick = kinds.includes('joystick');
-  hud.padWrap.hidden = !gyro && !stick;
+  // the red round pad is the joystick and the purple square pad is the gyro, each from its own sensor
+  hud.stickWrap.hidden = !stick;
+  hud.padWrap.hidden = !gyro;
   hud.btnWrap.hidden = !kinds.includes('button');
-  hud.padLabel.textContent = gyro && stick ? 'STICK/TILT' : gyro ? 'TILT' : 'STICK';
-  hud.pad.style.setProperty('--ih', gyro ? '#a77bff' : '#ff4d6d');
+  hud.stick.style.setProperty('--ih', '#ff4d6d');
+  hud.pad.style.setProperty('--ih', '#a77bff');
   hud.pad.classList.toggle('jerk', now - hud.jerkAt < 250);
-  hud.dot.style.transform = `translate(${Input.axes.x * 13}px, ${Input.axes.y * 13}px)`;
+  // an old sketch does not report the two apart, so a one-sensor game falls back to the merged value
+  const js = Input.joyLive ? Input.joy : gyro ? { x: 0, y: 0 } : Input.axes;
+  const ts = Input.tiltLive ? Input.tilt : stick ? { x: 0, y: 0 } : Input.axes;
+  hud.stickDot.style.transform = `translate(${js.x * 13}px, ${js.y * 13}px)`;
+  hud.dot.style.transform = `translate(${ts.x * 13}px, ${ts.y * 13}px)`;
   hud.btn.classList.toggle('down', hud.held || now - hud.flashAt < 150);
 }
 
@@ -236,13 +244,13 @@ function start(meta) {
   if (!meta.noPilot && !Pilot.current) return checkIn(() => start(meta));
   if (meta.href) {
     openEmbedded(meta);
-    Input.send(`MODE ${meta.id}`);
+    Input.send(`MODE ${meta.boardMode || meta.id}`);
     return;
   }
   state.game = meta.create();
   go('game');
   canvas.focus();
-  Input.send(`MODE ${meta.id}`);
+  Input.send(`MODE ${meta.boardMode || meta.id}`);
 }
 
 function openGallery() {

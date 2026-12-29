@@ -47,12 +47,14 @@ const Input = (() => {
     axes: { x: 0, y: 0 },  // where it points, -1..1
     tilt: { x: 0, y: 0 },  // where the board is tilted, -1..1 (-y = up); the menus pick a button from it
     tiltLive: false,       // the board has sent a tilt position
+    joy: { x: 0, y: 0 },   // where the joystick alone is pushed, -1..1
+    joyLive: false,        // the board has sent a joystick position
     onAxes: () => {},
     flip: { x: false, y: false },   // reverse an ESP32 axis (a setting)
     onFlick: () => {},
     onJerk: () => {},
     firmwareRev: 0,        // the sketch revision the board reported (0 = an old sketch that does not say)
-    requiredRev: 7,        // the revision this website expects; re-upload the sketch if the board is older
+    requiredRev: 8,        // the revision this website expects; re-upload the sketch if the board is older
   };
 
   // Pushing the stick or tilting acts like the D-pad, once per push
@@ -120,6 +122,10 @@ const Input = (() => {
     } else if (line.startsWith('AX ')) {
       const [x, y] = line.slice(3).split(' ').map((n) => Number(n) / 100);
       onStick(x || 0, y || 0);
+    } else if (line.startsWith('JOY ')) {
+      const [x, y] = line.slice(4).split(' ').map((n) => Number(n) / 100);
+      api.joy = { x: (api.flip.x ? -x : x) || 0, y: (api.flip.y ? -y : y) || 0 };
+      api.joyLive = true;
     } else if (line.startsWith('TILT ')) {
       const [x, y] = line.slice(5).split(' ').map((n) => Number(n) / 100);
       api.tilt = { x: (api.flip.x ? -x : x) || 0, y: (api.flip.y ? -y : y) || 0 };

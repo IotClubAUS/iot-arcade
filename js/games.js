@@ -918,7 +918,8 @@ const GAMES = [
   { id: 'lantern', name: 'Capy Hop', about: 'Keep the capybara clear of the reeds.', create: lanternHop, lowWins: false, unit: '' },
   // its own page (nova/), with its own leaderboard
   { id: 'nova', name: 'Nova Squadron', about: 'Take down the armada.', href: 'nova/', lowWins: false, unit: '' },
-  { id: 'chomp', name: 'Capy Chomp', about: 'Eat the grass, dodge the crocodiles.', create: capyChomp, lowWins: false, unit: '' },
+  // boardMode: Capy Chomp tells the board it is 'nova', a joystick-only mode in every sketch version, so it never gets gyro
+  { id: 'chomp', boardMode: 'nova', name: 'Capy Chomp', about: 'Eat the grass, dodge the crocodiles.', create: capyChomp, lowWins: false, unit: '' },
   // Spray Wall modes, embedded from spray/ and scored into the same high-score table
   { id: 'spraywall', name: 'Spray Wall', about: 'Free spray painting with LED, stick or mouse.', href: 'spray/', query: '&game=wall', noPilot: true, lowWins: false, unit: '' },
   { id: 'circle', name: 'Circle', about: 'One-try circle accuracy test.', href: 'spray/', query: '&game=circle', lowWins: false, unit: '%' },

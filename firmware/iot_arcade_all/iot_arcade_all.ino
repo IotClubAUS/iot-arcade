@@ -39,6 +39,7 @@
  *   HIT <ms>             -> Quickdraw reaction time measured on-chip
  *   AX <x> <y>           -> -100..100 steering axes. Capy Hop, Pong, Circle, Whack and Spray Wall use
  *                           the gyro tilt (joystick too in the last three); the rest and the menus use the joystick
+ *   JOY <x> <y>          -> where the joystick is pushed, -100..100, apart from the tilt (for the on-screen readout)
  *   TILT <x> <y>         -> where the board is tilted, -100..100 (-y = up). The menus pick a button from it
  *   JERK <1..100>        -> Capy Hop only: a quick jerk of the board, bigger number = bigger hop
  *   FLICK                -> sharp gyro flick (tilt games only)
@@ -99,7 +100,7 @@ const bool  TILT_FLIP_Y = false;
 const bool  TILT_SWAP   = true;
 const int   TILT_TURNS_CW = 1;     // turn the tilt directions this many quarter turns clockwise (0 to 3)
 // Bump this whenever the sketch changes in a way the website depends on (the site warns if the board is older)
-const int   FW_REV     = 7;
+const int   FW_REV     = 8;
 
 const float JERK_RATE  = 3.5f;    // tilt units per second (1 unit = TILT_FULL degrees) that counts as a jerk
 const float JERK_FULL  = 12.0f;    // a jerk this fast gives the biggest hop
@@ -129,8 +130,8 @@ bool hasStick = false, hasGyro = false;
 int midX = 2048, midY = 2048;
 float zeroX = 0, zeroY = 0;
 int sentX = 0, sentY = 0;
-int sentTiltX = 0, sentTiltY = 0;
-unsigned long lastTiltSent = 0;
+int sentTiltX = 0, sentTiltY = 0, sentJoyX = 0, sentJoyY = 0;
+unsigned long lastTiltSent = 0, lastJoySent = 0;
 // USB cable link: the website talks to the same protocol over Serial (Web Serial) and pings every second
 bool usb = false;
 unsigned long lastUsb = 0;
@@ -286,6 +287,13 @@ void pollSensors(unsigned long now) {
     // turn the stick a quarter turn clockwise: what was south now reads west, north reads east
     jx = -ry;
     jy = rx;
+    // the joystick position on its own, sent in every mode so the website can show it apart from the tilt
+    if ((abs(jx - sentJoyX) >= 3 || abs(jy - sentJoyY) >= 3) && now - lastJoySent >= 60) {
+      lastJoySent = now;
+      sentJoyX = jx;
+      sentJoyY = jy;
+      send("JOY " + String(jx) + " " + String(jy));
+    }
   }
   int16_t v[7];
   if (hasGyro && readGyro(v)) {
@@ -489,6 +497,7 @@ void pollLink() {
 // ---------------------------------------------------------------- main
 void setup() {
   Serial.begin(115200);
+  Serial.println("[FW] iot_arcade_all rev " + String(FW_REV));   // so you can check the upload worked
   pinMode(LED_PIN, OUTPUT);
   if (EXT_LED_PIN >= 0) pinMode(EXT_LED_PIN, OUTPUT);
   if (BTN_PIN >= 0) pinMode(BTN_PIN, INPUT_PULLUP);

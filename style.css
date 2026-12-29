@@ -595,6 +595,7 @@ a { color: var(--cyan); }
   background: var(--ih);
   box-shadow: 0 0 6px var(--ih);
 }
+.ih-pad.round { border-radius: 50%; }
 .ih-pad.jerk { box-shadow: 0 0 10px var(--ih), inset 0 0 8px var(--ih); }
 .ih-btn {
   width: 24px;
