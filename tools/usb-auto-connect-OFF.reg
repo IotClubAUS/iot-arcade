@@ -1,0 +1,7 @@
+Windows Registry Editor Version 5.00
+
+; Undoes usb-auto-connect-ON.reg (the browser asks you to pick the port again).
+
+[-HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Google\Chrome\SerialAllowAllPortsForUrls]
+
+[-HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Edge\SerialAllowAllPortsForUrls]

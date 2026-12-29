@@ -1,0 +1,16 @@
+Windows Registry Editor Version 5.00
+
+; Lets the arcade website open the ESP32's USB port by itself, with no "choose a port" prompt,
+; in Google Chrome and Microsoft Edge on this PC. Double-click, accept the admin prompt, then
+; fully restart the browser (check chrome://policy or edge://policy).
+; Add or remove sites below if your arcade lives at a different address.
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Google\Chrome\SerialAllowAllPortsForUrls]
+"1"="https://iotclubaus.github.io"
+"2"="https://iot.openexplorer.xyz"
+"3"="http://localhost:3000"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Edge\SerialAllowAllPortsForUrls]
+"1"="https://iotclubaus.github.io"
+"2"="https://iot.openexplorer.xyz"
+"3"="http://localhost:3000"

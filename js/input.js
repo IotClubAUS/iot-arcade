@@ -177,7 +177,9 @@ const Input = (() => {
     if (!navigator.serial || serial || api.esp || autoOff) return;
     try {
       const ports = await navigator.serial.getPorts();
-      const port = ports.find((p) => ESP_USB_IDS.includes(p.getInfo().usbVendorId)) || ports[0];
+      // only real USB serial chips: a browser allowed to see every port also lists Bluetooth and other COM ports
+      const usbPorts = ports.filter((p) => p.getInfo().usbVendorId);
+      const port = usbPorts.find((p) => ESP_USB_IDS.includes(p.getInfo().usbVendorId)) || usbPorts[0];
       if (port) api.connectSerial(port);
     } catch (e) { /* nothing to open */ }
   };

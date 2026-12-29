@@ -122,3 +122,7 @@ Set the boost to 5 V before connecting the board. Switch the battery off before 
 ## Wired (USB cable)
 
 No Bluetooth needed: plug the ESP32 in, close the Arduino Serial Monitor, and press **USB** in the arcade's top bar (Chrome or Edge). Pick the ESP32's port. It uses the same sketch and the same controls. The site pings the board every second; unplug the cable or close the page and the board goes back to waiting after a few seconds.
+
+### Connect with no prompt at all (like a PS4 controller)
+
+Browsers never let a web page open a USB port unasked: the first time, you pick the port once, and after that it connects by itself. To skip even that on the arcade PC, double-click `tools/usb-auto-connect-ON.reg` (needs admin), then fully restart Chrome or Edge. It adds a browser policy that lets the arcade's addresses use serial ports without asking (Chrome will say it is "managed by your organization"). Run `tools/usb-auto-connect-OFF.reg` to undo it. Edit the `.reg` file first if the arcade is at a different address.
