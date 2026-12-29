@@ -257,14 +257,11 @@ int shape(float value) {
   return abs(n) < 12 ? 0 : n;
 }
 
-// Spray Wall and Circle move a cursor: the gyro moves it (inverted in Spray Wall, since it is
-// a screen), the joystick still works too, and while the button is held (LED on) the website's camera
+// Spray Wall and Circle move a cursor: the gyro moves it (the website reverses up/down for the drawing game),
+// the joystick still works too, and while the button is held (LED on) the website's camera
 // follows the LED instead.
 bool cursorGame() {
   return currentMode == "spraywall" || currentMode == "circle";
-}
-bool invertTilt() {
-  return currentMode == "spraywall";
 }
 
 // Spray Wall (free paint) is steered by the tilt alone: no joystick, no camera
@@ -328,7 +325,6 @@ void pollSensors(unsigned long now) {
     }
 
     // Capy Hop: a quick tilt (up and down are the other way round from before) sends JERK <strength 1..100>; faster = bigger hop
-    if (invertTilt()) { tx = -tx; ty = -ty; }
     float yNow = constrain(-ay, -2.0f, 2.0f);   // not affected by TILT_FLIP_Y, so the jerk direction stays put
     float secs = (now - prevTiltAt) / 1000.0f;
     if (currentMode == "lantern" && prevTiltAt && secs > 0) {

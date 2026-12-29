@@ -2927,10 +2927,9 @@
       } else if (d.type === "spray-btn" || d.type === "esp") {
         state.bleSpray = !!d.down;
       } else if (d.type === "stick") {
-        // Spray Wall is steered by the tilt and it is a screen, so up/down and left/right are reversed
-        const flip = EMBED_GAME === "wall" ? -1 : 1;
-        state.stickX = flip * (Number(d.x) || 0);
-        state.stickY = flip * (Number(d.y) || 0);
+        // Spray Wall (the drawing game) is steered by the tilt with up/down reversed; left/right stay as they are
+        state.stickX = Number(d.x) || 0;
+        state.stickY = (EMBED_GAME === "wall" ? -1 : 1) * (Number(d.y) || 0);
       } else if (d.type === "sound") {
         state.soundOn = !!d.on;
         if (!state.soundOn) updateSprayAudio(false);

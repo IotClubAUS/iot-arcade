@@ -50,7 +50,6 @@ const Input = (() => {
     joy: { x: 0, y: 0 },   // where the joystick alone is pushed, -1..1
     joyLive: false,        // the board has sent a joystick position
     onAxes: () => {},
-    flip: { x: false, y: false },   // reverse an ESP32 axis (a setting)
     onFlick: () => {},
     onJerk: () => {},
     firmwareRev: 0,        // the sketch revision the board reported (0 = an old sketch that does not say)
@@ -59,8 +58,6 @@ const Input = (() => {
 
   // Pushing the stick or tilting acts like the D-pad, once per push
   function onStick(x, y) {
-    if (api.flip.x) x = -x;
-    if (api.flip.y) y = -y;
     api.axes = { x, y };
     api.onAxes(api.axes);
     for (const [axis, value, low, high] of [['x', x, 'left', 'right'], ['y', y, 'up', 'down']]) {
@@ -124,11 +121,11 @@ const Input = (() => {
       onStick(x || 0, y || 0);
     } else if (line.startsWith('JOY ')) {
       const [x, y] = line.slice(4).split(' ').map((n) => Number(n) / 100);
-      api.joy = { x: (api.flip.x ? -x : x) || 0, y: (api.flip.y ? -y : y) || 0 };
+      api.joy = { x: x || 0, y: y || 0 };
       api.joyLive = true;
     } else if (line.startsWith('TILT ')) {
       const [x, y] = line.slice(5).split(' ').map((n) => Number(n) / 100);
-      api.tilt = { x: (api.flip.x ? -x : x) || 0, y: (api.flip.y ? -y : y) || 0 };
+      api.tilt = { x: x || 0, y: y || 0 };
       api.tiltLive = true;
     } else if (line.startsWith('HELLO')) {
       api.firmwareRev = Number((line.match(/rev(\d+)/) || [])[1]) || 0;

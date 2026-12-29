@@ -377,14 +377,9 @@ const Options = (() => {
   for (const name of ['photo', 'pong']) {
     try { state[name] = localStorage.getItem(`iot-arcade-${name}`) !== 'off'; } catch { state[name] = true; }
   }
-  for (const name of ['flipX', 'flipY']) {   // off until switched on
-    try { state[name] = localStorage.getItem(`iot-arcade-${name}`) === 'on'; } catch { state[name] = false; }
-  }
   return {
     get photo() { return state.photo; },   // Capy Chomp: photo when a life is lost
     get pong() { return state.pong; },     // show Pong in the menu
-    get flipX() { return state.flipX; },   // reverse left/right on the ESP32 stick and tilt
-    get flipY() { return state.flipY; },   // reverse up/down on the ESP32 stick and tilt
     toggle(name) {
       state[name] = !state[name];
       try { localStorage.setItem(`iot-arcade-${name}`, state[name] ? 'on' : 'off'); } catch { /* not kept */ }
