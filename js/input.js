@@ -49,6 +49,8 @@ const Input = (() => {
     flip: { x: false, y: false },   // reverse an ESP32 axis (a setting)
     onFlick: () => {},
     onJerk: () => {},
+    firmwareRev: 0,        // the sketch revision the board reported (0 = an old sketch that does not say)
+    requiredRev: 6,        // the revision this website expects; re-upload the sketch if the board is older
   };
 
   // Pushing the stick or tilting acts like the D-pad, once per push
@@ -116,6 +118,9 @@ const Input = (() => {
     } else if (line.startsWith('AX ')) {
       const [x, y] = line.slice(3).split(' ').map((n) => Number(n) / 100);
       onStick(x || 0, y || 0);
+    } else if (line.startsWith('HELLO')) {
+      api.firmwareRev = Number((line.match(/rev(\d+)/) || [])[1]) || 0;
+      if (api.firmwareRev < api.requiredRev) api.onStatus('The ESP32 sketch is out of date, so some controls will not match this site. Re-upload firmware/iot_arcade_all/iot_arcade_all.ino.');
     } else if (line.startsWith('JERK ')) {
       // Capy Hop: a quick tilt from down to up, 1..100 = how hard
       api.onJerk();
@@ -279,6 +284,7 @@ const Input = (() => {
       }, { once: true });
       api.esp = true;
       api.spray = false;
+      api.firmwareRev = 0;
       api.send('HELLO');
       api.send('SENSORS');
       api.send('MODE menu');

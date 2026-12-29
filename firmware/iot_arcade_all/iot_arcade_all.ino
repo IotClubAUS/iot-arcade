@@ -97,8 +97,11 @@ const bool  TILT_FLIP_Y = false;
 // The corner readout in the website shows the stick/tilt dot, so you can see which way each axis moves.
 const bool  TILT_SWAP   = true;
 const int   TILT_TURNS_CW = 1;     // turn the tilt directions this many quarter turns clockwise (0 to 3)
-const float JERK_RATE  = 2.0f;    // tilt units per second (1 unit = TILT_FULL degrees) that counts as a jerk
-const float JERK_FULL  = 8.0f;    // a jerk this fast gives the biggest hop
+// Bump this whenever the sketch changes in a way the website depends on (the site warns if the board is older)
+const int   FW_REV     = 6;
+
+const float JERK_RATE  = 3.5f;    // tilt units per second (1 unit = TILT_FULL degrees) that counts as a jerk
+const float JERK_FULL  = 12.0f;    // a jerk this fast gives the biggest hop
 const float FLICK_DPS   = 220.0f;  // deg/s threshold for flick
 
 // ---------------------------------------------------------------- state
@@ -133,7 +136,6 @@ bool linked() { return connected || usb; }
 
 unsigned long lastSample = 0, lastSent = 0, lastFlick = 0, lastJerk = 0, prevTiltAt = 0;
 float prevTiltY = 0;
-bool jerkReady = true;
 
 // ---------------------------------------------------------------- helpers
 void writeLed(bool on) {
@@ -297,18 +299,15 @@ void pollSensors(unsigned long now) {
     tx = shape(TILT_FLIP_X ? -ax : ax);
     ty = shape(TILT_FLIP_Y ? -ay : ay);
 
-    // Capy Hop: a quick tilt the same way as before sends JERK <strength 1..100>; faster = bigger hop
+    // Capy Hop: a quick tilt (up and down are the other way round from before) sends JERK <strength 1..100>; faster = bigger hop
     if (invertTilt()) { tx = -tx; ty = -ty; }
     float yNow = constrain(-ay, -2.0f, 2.0f);   // not affected by TILT_FLIP_Y, so the jerk direction stays put
     float secs = (now - prevTiltAt) / 1000.0f;
     if (currentMode == "lantern" && prevTiltAt && secs > 0) {
       float rate = (yNow - prevTiltY) / secs;   // tilt units per second, 1 unit = TILT_FULL degrees
-      // one jerk = one hop: after a jerk, wait until the board has settled (the swing back is ignored)
-      if (!jerkReady && now - lastJerk > 350 && fabsf(rate) < JERK_RATE * 0.4f) jerkReady = true;
-      if (jerkReady && rate > JERK_RATE) {
-        jerkReady = false;
+      if (-rate > JERK_RATE && now - lastJerk > 150) {
         lastJerk = now;
-        send("JERK " + String(constrain((int)(rate / JERK_FULL * 100), 1, 100)));
+        send("JERK " + String(constrain((int)(-rate / JERK_FULL * 100), 1, 100)));
       }
     }
     prevTiltY = yNow;
@@ -366,7 +365,7 @@ void handle(String cmd) {
   else if (upper == "HELLO") {
     armed = false;
     setMode("menu");
-    send("HELLO esp32game");
+    send("HELLO esp32game rev" + String(FW_REV));
   } else if (upper == "SENSORS") {
     calibrate();
     streaming = hasStick || hasGyro;

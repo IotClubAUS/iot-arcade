@@ -258,7 +258,7 @@ function lanternHop() {
         if (!started) return;
         // the board reports each jerk itself (JERK <strength>): one jerk, one hop
         const sent = presses.find((p) => p.action === 'jerk');
-        if (sent && t - lastHop > 0.3) {
+        if (sent && t - lastHop > 0.12) {
           lastHop = t;
           vy = -(260 + sent.power * 400);
           Sound.hop();

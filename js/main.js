@@ -1,7 +1,7 @@
 // Full-viewport IoT Arcade shell: persistent top bar (ESP32, Camera, Pilot, Gallery, Scores)
 // + responsive 4x2 game menu + canvas games (Quickdraw, Capy Hop, Capy Chomp) + embedded games.
 // Arcade version shown at the bottom right of Settings. Add 0.1 here each time you release an update.
-const APP_VERSION = '1.4';
+const APP_VERSION = '1.6';
 document.getElementById('app-version').textContent = `v${APP_VERSION}`;
 
 const stageEl = document.getElementById('stage');
@@ -98,7 +98,7 @@ function syncEspUi() {
     connectBtn.classList.add('tb-connected');
     connectBtn.classList.remove('tb-primary');
     espDot.className = 'dot dot-live';
-    espLabel.textContent = Input.spray ? 'IoT-SprayCan' : Input.wired ? 'esp32game (USB)' : 'esp32game';
+    espLabel.textContent = Input.spray ? 'IoT-SprayCan' : (Input.wired ? 'esp32game (USB)' : 'esp32game') + (Input.firmwareRev < Input.requiredRev ? ' · old sketch' : '');
   } else {
     connectBtn.classList.remove('tb-connected');
     connectBtn.classList.add('tb-primary');
