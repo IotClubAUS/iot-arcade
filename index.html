@@ -6,7 +6,7 @@
   <title>IoT Arcade</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M9 0 3 9h4l-1 7 7-10H9z' fill='%23ffb238'/></svg>">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;900&family=Rajdhani:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=2.3">
+  <link rel="stylesheet" href="style.css?v=2.6">
 </head>
 <body>
   <header id="topbar">
@@ -140,17 +140,17 @@
           <h2>Controls per game</h2>
           <table>
             <tr><th>Game</th><th>Joystick / Button</th><th>Gyro / Optional</th></tr>
-            <tr><td>Menus</td><td>push + click</td><td>tilt up/down picks the button (very up = first, tilt down for the next ones), then click</td></tr>
+            <tr><td>Menus</td><td>push + click</td><td>not used</td></tr>
             <tr><td>Quickdraw</td><td>click on DRAW</td><td>not used</td></tr>
             <tr><td>Capy Hop</td><td>click to start</td><td>jerk the board to hop (harder = bigger hop)</td></tr>
             <tr><td>Capy Chomp</td><td>steer with the joystick</td><td>not used</td></tr>
-            <tr><td>Whack</td><td>move the cursor with the joystick, click</td><td>tilt to move it too</td></tr>
+            <tr><td>Whack</td><td>move the cursor with the joystick, click</td><td>not used (the camera follows the red LED while you hold click)</td></tr>
             <tr><td>Pong</td><td>click to serve</td><td>tilt to move the paddle</td></tr>
             <tr><td>Nova Squadron</td><td>fly with the joystick, click to pulse</td><td>not used</td></tr>
             <tr><td>Spray Wall</td><td>hold click to spray</td><td>tilt to move the reticle (no joystick, no camera)</td></tr>
             <tr><td>Circle</td><td>push to move the reticle, click</td><td>tilt to move it too; LED follows the camera while clicking</td></tr>
           </table>
-          <p>Capy Hop and Pong are steered by tilting the board. Spray Wall uses the tilt only. Circle and Whack use the joystick or the tilt, and their camera opens by itself and follows the red LED while you hold the button. Everything else, menus included, uses the joystick. A board with no joystick uses the gyro everywhere.</p>
+          <p>Capy Hop and Pong are steered by tilting the board. Spray Wall uses the tilt only. Circle uses the joystick or the tilt, and Whack uses the joystick. Both open the camera by themselves and it follows the red LED while you hold the button. Everything else, menus included, uses the joystick. A board with no joystick uses the gyro everywhere.</p>
 
           <h2>Settings</h2>
           <div class="setting-row">
@@ -170,7 +170,7 @@
             <button type="button" class="switch" role="switch" aria-checked="false" aria-label="Reverse up and down" data-opt="flipY"><i></i></button>
           </div>
         </div>
-        <footer class="guide-foot"><span id="app-version" title="Arcade version">v2.3</span></footer>
+        <footer class="guide-foot"><span id="app-version" title="Arcade version">v2.6</span></footer>
       </div>
     </section>
 
@@ -199,13 +199,13 @@
     </aside>
   </main>
 
-  <script src="js/input.js?v=2.3"></script>
-  <script src="js/scores.js?v=2.3"></script>
-  <script src="js/sound.js?v=2.3"></script>
-  <script src="js/games.js?v=2.3"></script>
-  <script src="js/pilot.js?v=2.3"></script>
-  <script src="js/menu.js?v=2.3"></script>
-  <script src="js/camera.js?v=2.3"></script>
-  <script src="js/main.js?v=2.3"></script>
+  <script src="js/input.js?v=2.6"></script>
+  <script src="js/scores.js?v=2.6"></script>
+  <script src="js/sound.js?v=2.6"></script>
+  <script src="js/games.js?v=2.6"></script>
+  <script src="js/pilot.js?v=2.6"></script>
+  <script src="js/menu.js?v=2.6"></script>
+  <script src="js/camera.js?v=2.6"></script>
+  <script src="js/main.js?v=2.6"></script>
 </body>
 </html>

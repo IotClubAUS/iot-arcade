@@ -54,7 +54,7 @@ const Input = (() => {
     onFlick: () => {},
     onJerk: () => {},
     firmwareRev: 0,        // the sketch revision the board reported (0 = an old sketch that does not say)
-    requiredRev: 8,        // the revision this website expects; re-upload the sketch if the board is older
+    requiredRev: 9,        // the revision this website expects; re-upload the sketch if the board is older
   };
 
   // Pushing the stick or tilting acts like the D-pad, once per push

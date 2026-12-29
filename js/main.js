@@ -1,7 +1,7 @@
 // Full-viewport IoT Arcade shell: persistent top bar (ESP32, Camera, Pilot, Gallery, Scores)
 // + responsive 4x2 game menu + canvas games (Quickdraw, Capy Hop, Capy Chomp) + embedded games.
 // Arcade version shown at the bottom right of Settings. Add 0.1 here each time you release an update.
-const APP_VERSION = '2.3';
+const APP_VERSION = '2.6';
 document.getElementById('app-version').textContent = `v${APP_VERSION}`;
 
 const stageEl = document.getElementById('stage');
@@ -131,7 +131,6 @@ function go(screen) {
   scoresBtn.classList.toggle('active', screen === 'board');
   galleryBtn.classList.toggle('active', screen === 'embed' && state.meta?.id === 'gallery');
   state.item = 0;
-  tiltSeen = Input.tilt.y;   // a new screen starts from where the board is now, so the choice does not jump
   state.lock = 0.3;
   Input.setMode(playing() ? 'game' : 'menu');
   if (screen === 'menu') {
@@ -140,6 +139,8 @@ function go(screen) {
   }
   syncPilotUi();
   if (screen !== 'game') Input.send('RESET');
+  // menus and lists are only for the joystick and the button, so the board leaves its game mode (and the gyro)
+  if (!['game', 'embed'].includes(screen)) Input.send('MODE menu');
 }
 
 function checkIn(then) {
@@ -290,6 +291,7 @@ function resume() {
     go('game');
     canvas.focus();
   }
+  Input.send(`MODE ${state.meta.boardMode || state.meta.id}`);   // back to the game's own controls
 }
 
 function toMenu() {
@@ -465,34 +467,9 @@ function drawList() {
   text(ctx, 'Arrows / D-pad and Enter / Cross, or click.  ESP32: tap = next, hold = select', W / 2, H - 22, 16, COLORS.dim);
 }
 
-// ------------------------------------------------------------ pick a button by tilting the board
-// How far the board is tilted up or down chooses the button: very up is the first one, tilting down a little
-// moves to the next, and so on. It only reacts while the board is being tilted, so the joystick, keyboard and
-// mouse still work in the same menus.
-let tiltSeen = null;
-function tiltPick(n, current) {
-  const y = Input.tilt.y;
-  if (tiltSeen !== null && Math.abs(y - tiltSeen) <= 0.03) return current;
-  tiltSeen = y;
-  const f = ((Math.max(-0.8, Math.min(0.8, y)) + 0.8) / 1.6) * n;   // 0..n, first button at the top
-  const idx = Math.min(n - 1, Math.floor(f));
-  return idx !== current && Math.abs(f - (current + 0.5)) < 0.62 ? current : idx;   // a little hysteresis
-}
-function tiltMenus() {
-  if (!Input.tiltLive) return;
-  if (state.screen === 'menu') {
-    const i = tiltPick(menuGames().length, state.choice);
-    if (i !== state.choice) { state.choice = i; MenuUI.setSelected(i); Sound.move(); }
-  } else if (LISTS.includes(state.screen)) {
-    const i = tiltPick(listRows().length, state.item);
-    if (i !== state.item) { state.item = i; Sound.move(); }
-  }
-}
-
 // ------------------------------------------------------------ main loop
 function frame(dt) {
   let presses = Input.poll();
-  tiltMenus();
   const nowMs = performance.now();
   if (presses.some((p) => p.action === 'a')) hud.flashAt = nowMs;   // a click or key also lights the button
   updateHud(nowMs);

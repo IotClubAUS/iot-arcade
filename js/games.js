@@ -921,7 +921,8 @@ const GAMES = [
   // boardMode: Capy Chomp tells the board it is 'nova', a joystick-only mode in every sketch version, so it never gets gyro
   { id: 'chomp', boardMode: 'nova', name: 'Capy Chomp', about: 'Eat the grass, dodge the crocodiles.', create: capyChomp, lowWins: false, unit: '' },
   // Spray Wall modes, embedded from spray/ and scored into the same high-score table
-  { id: 'spraywall', name: 'Spray Wall', about: 'Free spray painting with LED, stick or mouse.', href: 'spray/', query: '&game=wall', noPilot: true, lowWins: false, unit: '' },
+  // boardMode: Spray Wall tells the board it is 'pong', a tilt-only mode in every sketch version, so it never gets the joystick
+  { id: 'spraywall', boardMode: 'pong', name: 'Spray Wall', about: 'Free spray painting with LED, stick or mouse.', href: 'spray/', query: '&game=wall', noPilot: true, lowWins: false, unit: '' },
   { id: 'circle', name: 'Circle', about: 'One-try circle accuracy test.', href: 'spray/', query: '&game=circle', lowWins: false, unit: '%' },
   { id: 'whack', name: 'Whack', about: '20 second whack-a-mole.', href: 'spray/', query: '&game=whack', lowWins: false, unit: ' hits' },
   { id: 'pong', name: 'Pong', about: 'Beat the CPU to 5 points.', href: 'spray/', query: '&game=pong', lowWins: false, unit: '' },

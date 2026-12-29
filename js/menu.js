@@ -155,7 +155,7 @@ const GAME_INPUTS = {
   chomp: ['joystick'],
   spraywall: ['gyro', 'button'],
   circle: ['joystick', 'gyro', 'button'],
-  whack: ['joystick', 'gyro', 'button'],
+  whack: ['joystick', 'button'],
   pong: ['gyro', 'button'],
 };
 const inputIcons = (id) => (GAME_INPUTS[id] || []).map((k) => {

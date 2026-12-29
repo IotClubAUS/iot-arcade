@@ -37,8 +37,8 @@
  * Events sent to website:
  *   BTN DOWN / BTN UP    -> press/release (menu nav, hop, pulse, spray/hit/paddle trigger)
  *   HIT <ms>             -> Quickdraw reaction time measured on-chip
- *   AX <x> <y>           -> -100..100 steering axes. Capy Hop, Pong, Circle, Whack and Spray Wall use
- *                           the gyro tilt (joystick too in the last three); the rest and the menus use the joystick
+ *   AX <x> <y>           -> -100..100 steering axes. Capy Hop, Pong, Circle and Spray Wall use
+ *                           the gyro tilt (joystick too in Circle); the rest, Whack and the menus use the joystick
  *   JOY <x> <y>          -> where the joystick is pushed, -100..100, apart from the tilt (for the on-screen readout)
  *   TILT <x> <y>         -> where the board is tilted, -100..100 (-y = up). The menus pick a button from it
  *   JERK <1..100>        -> Capy Hop only: a quick jerk of the board, bigger number = bigger hop
@@ -100,7 +100,7 @@ const bool  TILT_FLIP_Y = false;
 const bool  TILT_SWAP   = true;
 const int   TILT_TURNS_CW = 1;     // turn the tilt directions this many quarter turns clockwise (0 to 3)
 // Bump this whenever the sketch changes in a way the website depends on (the site warns if the board is older)
-const int   FW_REV     = 8;
+const int   FW_REV     = 9;
 
 const float JERK_RATE  = 3.5f;    // tilt units per second (1 unit = TILT_FULL degrees) that counts as a jerk
 const float JERK_FULL  = 12.0f;    // a jerk this fast gives the biggest hop
@@ -257,11 +257,11 @@ int shape(float value) {
   return abs(n) < 12 ? 0 : n;
 }
 
-// Spray Wall, Circle and Whack move a cursor: the gyro moves it (inverted in Spray Wall, since it is
+// Spray Wall and Circle move a cursor: the gyro moves it (inverted in Spray Wall, since it is
 // a screen), the joystick still works too, and while the button is held (LED on) the website's camera
 // follows the LED instead.
 bool cursorGame() {
-  return currentMode == "spraywall" || currentMode == "circle" || currentMode == "whack";
+  return currentMode == "spraywall" || currentMode == "circle";
 }
 bool invertTilt() {
   return currentMode == "spraywall";
@@ -272,9 +272,10 @@ bool tiltOnly() {
   return currentMode == "spraywall";
 }
 
-// Capy Chomp and Nova Squadron use the joystick and the button only, never the gyro
+// Capy Chomp, Nova Squadron and Whack use the joystick and the button only, never the gyro
+// (Whack can also follow the LED with the website camera while the button is held)
 bool joyOnly() {
-  return currentMode == "chomp" || currentMode == "nova";
+  return currentMode == "chomp" || currentMode == "nova" || currentMode == "whack";
 }
 
 // These games are steered by tilting the board. Everything else, menus included, uses the joystick.

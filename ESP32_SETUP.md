@@ -62,12 +62,12 @@ Safari, Firefox and iPhones don't support Web Bluetooth.
 
 | Where | Joystick | Gyro |
 |---|---|---|
-| Menus | push to move, click to select | tilt up/down picks the button (very up = first), click selects |
+| Menus | push to move, click to select | not used |
 | Name and ID | push to move, click to type | not used |
 | Quickdraw | click on DRAW | not used |
 | Capy Hop | click to start | jerk the board to hop (harder = bigger hop) |
 | Capy Chomp | steer with the joystick | not used |
-| Whack | move the cursor with the joystick, click | tilt works too |
+| Whack | move the cursor with the joystick, click | not used (the camera follows the LED while you hold click) |
 | Pong | click to serve | tilt to move the paddle |
 | Circle | push to move the reticle, click | tilt works too |
 | Nova Squadron | push to fly, click for ion pulse | not used |
