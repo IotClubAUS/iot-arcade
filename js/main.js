@@ -1,7 +1,7 @@
 // Full-viewport IoT Arcade shell: persistent top bar (ESP32, Camera, Pilot, Gallery, Scores)
 // + responsive 4x2 game menu + canvas games (Quickdraw, Capy Hop, Capy Chomp) + embedded games.
 // Arcade version shown at the bottom right of Settings. Add 0.1 here each time you release an update.
-const APP_VERSION = '0.9';
+const APP_VERSION = '1.0';
 document.getElementById('app-version').textContent = `v${APP_VERSION}`;
 
 const stageEl = document.getElementById('stage');
@@ -166,8 +166,38 @@ function closeEmbedded() {
   canvas.focus();
 }
 
-Input.onButton = (down) => { ledOn = down; if (state.screen === 'embed') tellFrame({ type: 'esp', down }); };
-Input.onSpray = (down) => { if (state.screen === 'embed') tellFrame({ type: 'spray-btn', down }); };
+// ------------------------------------------------------------ live control readout
+const hud = {
+  el: document.getElementById('input-hud'),
+  pad: document.getElementById('ih-pad'),
+  dot: document.getElementById('ih-dot'),
+  padWrap: document.getElementById('ih-pad-wrap'),
+  padLabel: document.getElementById('ih-pad-label'),
+  btnWrap: document.getElementById('ih-btn-wrap'),
+  btn: document.getElementById('ih-btn'),
+  held: false,
+  flashAt: 0,
+  jerkAt: 0,
+};
+function updateHud(now) {
+  const kinds = (state.screen === 'game' || state.screen === 'embed') && state.meta ? GAME_INPUTS[state.meta.id] : null;
+  hud.el.hidden = !kinds;
+  if (!kinds) return;
+  const pip = document.getElementById('cam-pip');
+  hud.el.style.bottom = `${pip.hidden ? 16 : pip.offsetHeight + 28}px`;
+  const gyro = kinds.includes('gyro'), stick = kinds.includes('joystick');
+  hud.padWrap.hidden = !gyro && !stick;
+  hud.btnWrap.hidden = !kinds.includes('button');
+  hud.padLabel.textContent = gyro && stick ? 'STICK/TILT' : gyro ? 'TILT' : 'STICK';
+  hud.pad.style.setProperty('--ih', gyro ? '#a77bff' : '#ff4d6d');
+  hud.pad.classList.toggle('jerk', now - hud.jerkAt < 250);
+  hud.dot.style.transform = `translate(${Input.axes.x * 13}px, ${Input.axes.y * 13}px)`;
+  hud.btn.classList.toggle('down', hud.held || now - hud.flashAt < 150);
+}
+
+Input.onJerk = () => { hud.jerkAt = performance.now(); };
+Input.onButton = (down) => { hud.held = down; ledOn = down; if (state.screen === 'embed') tellFrame({ type: 'esp', down }); };
+Input.onSpray = (down) => { hud.held = down; if (state.screen === 'embed') tellFrame({ type: 'spray-btn', down }); };
 Input.onAxes = ({ x, y }) => { if (state.screen === 'embed') tellFrame({ type: 'stick', x, y }); };
 Input.onFlick = () => { if (state.screen === 'embed') tellFrame({ type: 'flick' }); };
 // the camera only steers while the button is held (the LED is on); otherwise the gyro moves the cursor
@@ -416,6 +446,9 @@ function drawList() {
 // ------------------------------------------------------------ main loop
 function frame(dt) {
   let presses = Input.poll();
+  const nowMs = performance.now();
+  if (presses.some((p) => p.action === 'a')) hud.flashAt = nowMs;   // a click or key also lights the button
+  updateHud(nowMs);
   state.lock -= dt;
 
   if (!playing() && state.screen !== 'pilot') {

@@ -553,3 +553,55 @@ a { color: var(--cyan); }
 
 .cab-inputs { display: flex; gap: 6px; align-items: center; }
 .cab-icon { width: 15px; height: 15px; display: block; }
+
+/* live control readout in the corner while playing */
+#input-hud {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 35;
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(8, 13, 28, 0.78);
+  pointer-events: none;
+}
+#input-hud[hidden], .ih-item[hidden] { display: none; }
+.ih-item { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.ih-item b { font: 700 8px Orbitron, monospace; letter-spacing: 0.08em; color: var(--dim); }
+.ih-pad {
+  --ih: #ff4d6d;
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--ih);
+  background:
+    linear-gradient(var(--ih), var(--ih)) center / 1px 60% no-repeat,
+    linear-gradient(var(--ih), var(--ih)) center / 60% 1px no-repeat,
+    rgba(255, 255, 255, 0.04);
+}
+.ih-pad i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--ih);
+  box-shadow: 0 0 6px var(--ih);
+}
+.ih-pad.jerk { box-shadow: 0 0 10px var(--ih), inset 0 0 8px var(--ih); }
+.ih-btn {
+  width: 24px;
+  height: 24px;
+  margin: 6px 0 3px;
+  border-radius: 50%;
+  border: 2px solid #ffd23f;
+  background: rgba(255, 210, 63, 0.12);
+}
+.ih-btn.down { background: #ffd23f; box-shadow: 0 0 10px #ffd23f; transform: scale(0.9); }
