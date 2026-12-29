@@ -1,7 +1,7 @@
 // Full-viewport IoT Arcade shell: persistent top bar (ESP32, Camera, Pilot, Gallery, Scores)
 // + responsive 4x2 game menu + canvas games (Quickdraw, Capy Hop, Capy Chomp) + embedded games.
 // Arcade version shown at the bottom right of Settings. Add 0.1 here each time you release an update.
-const APP_VERSION = '1.2';
+const APP_VERSION = '1.3';
 document.getElementById('app-version').textContent = `v${APP_VERSION}`;
 
 const stageEl = document.getElementById('stage');
@@ -529,6 +529,9 @@ const pickGame = (game, i) => {
   start(game);
 };
 MenuUI.build(pickGame);
+
+// reversing the stick and tilt is a setting, so it can be fixed here without re-flashing the board
+Input.flip = { get x() { return Options.flipX; }, get y() { return Options.flipY; } };
 
 // switches in the gear panel
 const optionSwitches = [...document.querySelectorAll('.switch[data-opt]')];

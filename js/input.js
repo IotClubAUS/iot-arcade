@@ -46,12 +46,15 @@ const Input = (() => {
     stick: false,          // the ESP32 has a joystick or gyro
     axes: { x: 0, y: 0 },  // where it points, -1..1
     onAxes: () => {},
+    flip: { x: false, y: false },   // reverse an ESP32 axis (a setting)
     onFlick: () => {},
     onJerk: () => {},
   };
 
   // Pushing the stick or tilting acts like the D-pad, once per push
   function onStick(x, y) {
+    if (api.flip.x) x = -x;
+    if (api.flip.y) y = -y;
     api.axes = { x, y };
     api.onAxes(api.axes);
     for (const [axis, value, low, high] of [['x', x, 'left', 'right'], ['y', y, 'up', 'down']]) {
