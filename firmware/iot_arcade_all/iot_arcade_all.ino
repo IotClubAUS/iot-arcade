@@ -91,9 +91,10 @@ const int  SCL_PIN        = 22;    // gyro SCL
 // Gyro tuning — flip if tilting moves the wrong way
 const int   GYRO_ADDR   = 0x68;
 const float TILT_FULL   = 30.0f;   // degrees of tilt for full speed
-const bool  TILT_FLIP_X = false;
-const bool  TILT_FLIP_Y = true;
-// TILT_FLIP_Y is on and TILT_FLIP_X is off. If an axis comes out reversed, flip its TILT_FLIP_ setting.
+const bool  TILT_FLIP_X = true;
+const bool  TILT_FLIP_Y = false;
+// TILT_FLIP_X is on and TILT_FLIP_Y is off. If one axis comes out reversed, flip just that TILT_FLIP_ setting.
+// The corner readout in the website shows the stick/tilt dot, so you can see which way each axis moves.
 const bool  TILT_SWAP   = true;
 const int   TILT_TURNS_CW = 1;     // turn the tilt directions this many quarter turns clockwise (0 to 3)
 const float JERK_RATE  = 2.0f;    // tilt units per second (1 unit = TILT_FULL degrees) that counts as a jerk
@@ -296,9 +297,9 @@ void pollSensors(unsigned long now) {
     tx = shape(TILT_FLIP_X ? -ax : ax);
     ty = shape(TILT_FLIP_Y ? -ay : ay);
 
-    // Capy Hop: a quick tilt towards +y sends JERK <strength 1..100>; faster = bigger hop
+    // Capy Hop: a quick tilt the same way as before sends JERK <strength 1..100>; faster = bigger hop
     if (invertTilt()) { tx = -tx; ty = -ty; }
-    float yNow = constrain(TILT_FLIP_Y ? -ay : ay, -2.0f, 2.0f);
+    float yNow = constrain(-ay, -2.0f, 2.0f);   // not affected by TILT_FLIP_Y, so the jerk direction stays put
     float secs = (now - prevTiltAt) / 1000.0f;
     if (currentMode == "lantern" && prevTiltAt && secs > 0) {
       float rate = (yNow - prevTiltY) / secs;   // tilt units per second, 1 unit = TILT_FULL degrees
