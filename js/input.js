@@ -158,7 +158,7 @@ const Input = (() => {
   }
 
   api.send = (cmd) => {
-    if (!api.esp) return;
+    if (!api.esp && !serial) return;
     const data = new TextEncoder().encode(cmd + '\n');
     if (serial) writing = writing.then(() => serial.writer.write(data)).catch(() => {});
     else if (rx) writing = writing.then(() => rx.writeValueWithoutResponse(data)).catch(() => {});
@@ -218,19 +218,23 @@ const Input = (() => {
       // some boards reset when the port opens, so do not hold the reset lines
       await port.setSignals({ dataTerminalReady: false, requestToSend: false }).catch(() => {});
       serial = { port, writer: port.writable.getWriter(), timers: [] };
-      api.esp = true;
-      api.wired = true;
       api.spray = false;
-      let replied = false, tries = 0;
-      // the board may restart as the port opens, so say hello until it answers
+      api.onStatus('Opened the USB port. Waiting for the ESP32 to answer...');
+      let replied = false, sensorsOk = false, tries = 0;
+      // the board may restart as the port opens, so keep asking until it answers hello and reports its sensors
       const hello = setInterval(() => {
-        if (replied || ++tries > 8) return clearInterval(hello);
-        api.send('HELLO');
-        api.send('SENSORS');
+        if ((replied && sensorsOk) || ++tries > 12) return clearInterval(hello);
+        if (!replied) api.send('HELLO');
+        if (!sensorsOk) api.send('SENSORS');
         api.send('MODE menu');
       }, 1000);
-      serial.timers.push(hello, setInterval(() => api.send('PING'), 1000));
-      api.onStatus('ESP32 connected over USB. Selecting any game switches modes automatically.');
+      // it only counts as connected once the board answers; a silent port means the wrong port or an old sketch
+      const giveUp = setTimeout(() => {
+        if (replied) return;
+        autoOff = true;
+        closeSerial('The ESP32 did not answer over USB. Check: (1) the latest iot_arcade_all.ino is uploaded (older sketches only talk over Bluetooth), (2) the Arduino Serial Monitor is closed, (3) you picked the ESP32 port, (4) on a C3/S3 board set Tools > USB CDC On Boot: Enabled.');
+      }, 8000);
+      serial.timers.push(hello, giveUp, setInterval(() => api.send('PING'), 1000));
       const reader = port.readable.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
@@ -244,7 +248,15 @@ const Input = (() => {
             buffer = lines.pop();
             for (const l of lines) {
               const text = l.trim();
-              if (text === 'STICK' || text.startsWith('ERR') || text.startsWith('HELLO')) replied = true;
+              if (text === 'STICK' || text.startsWith('ERR') || text.startsWith('HELLO')) {
+                if (!replied) {
+                  replied = true;
+                  api.esp = true;
+                  api.wired = true;
+                  api.onStatus('ESP32 connected over USB. Selecting any game switches modes automatically.');
+                }
+                if (text === 'STICK' || text.startsWith('ERR no joystick')) sensorsOk = true;
+              }
               onLine(text);
             }
           }
