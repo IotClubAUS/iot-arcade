@@ -237,8 +237,7 @@ function lanternHop() {
   const X = 240, R = 16, GAP = 170, WIDTH = 80, SPACING = 320;
   let y = H / 2, vy = 0, started = false, t = 0;
   let steering = false;   // ESP32 jerks hop the capybara; keyboard, mouse and a one-button board still hop
-  const jerk = [];        // recent tilt samples, to spot a jerk upward
-  let lastHop = -1, gotJerk = false;
+  let lastHop = -1;
   const reeds = [];
   const addReed = (x) => reeds.push({ x, gap: rand(120, H - 120), passed: false });
   for (let i = 0; i < 3; i++) addReed(W + i * SPACING);
@@ -257,17 +256,11 @@ function lanternHop() {
         // the bigger the hop. Gravity pulls the capybara down between jerks.
         if (presses.some((p) => p.action === 'a')) started = true;
         if (!started) return;
-        // the board reports each jerk itself (JERK); if it never does, fall back to watching the tilt
+        // the board reports each jerk itself (JERK <strength>): one jerk, one hop
         const sent = presses.find((p) => p.action === 'jerk');
-        if (sent) gotJerk = true;
-        jerk.push({ t, lean });
-        while (jerk.length && t - jerk[0].t > 0.33) jerk.shift();
-        const drop = lean - Math.min(...jerk.map((s) => s.lean));   // how far +y moved in the last third of a second
-        const power = sent ? sent.power : !gotJerk && drop > 0.22 ? Math.min(1, drop / 1.2) : 0;
-        if (power && t - lastHop > 0.12) {
+        if (sent && t - lastHop > 0.3) {
           lastHop = t;
-          jerk.length = 0;
-          vy = -(260 + power * 400);
+          vy = -(260 + sent.power * 400);
           Sound.hop();
         }
         vy += 1300 * dt;

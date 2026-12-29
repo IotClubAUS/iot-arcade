@@ -132,6 +132,7 @@ bool linked() { return connected || usb; }
 
 unsigned long lastSample = 0, lastSent = 0, lastFlick = 0, lastJerk = 0, prevTiltAt = 0;
 float prevTiltY = 0;
+bool jerkReady = true;
 
 // ---------------------------------------------------------------- helpers
 void writeLed(bool on) {
@@ -301,7 +302,10 @@ void pollSensors(unsigned long now) {
     float secs = (now - prevTiltAt) / 1000.0f;
     if (currentMode == "lantern" && prevTiltAt && secs > 0) {
       float rate = (yNow - prevTiltY) / secs;   // tilt units per second, 1 unit = TILT_FULL degrees
-      if (rate > JERK_RATE && now - lastJerk > 150) {
+      // one jerk = one hop: after a jerk, wait until the board has settled (the swing back is ignored)
+      if (!jerkReady && now - lastJerk > 350 && fabsf(rate) < JERK_RATE * 0.4f) jerkReady = true;
+      if (jerkReady && rate > JERK_RATE) {
+        jerkReady = false;
         lastJerk = now;
         send("JERK " + String(constrain((int)(rate / JERK_FULL * 100), 1, 100)));
       }
