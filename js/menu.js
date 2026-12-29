@@ -153,7 +153,7 @@ const GAME_INPUTS = {
   lantern: ['gyro', 'button'],
   nova: ['joystick', 'button'],
   chomp: ['joystick'],
-  spraywall: ['joystick', 'gyro', 'button'],
+  spraywall: ['gyro', 'button'],
   circle: ['joystick', 'gyro', 'button'],
   whack: ['joystick', 'gyro', 'button'],
   pong: ['gyro', 'button'],

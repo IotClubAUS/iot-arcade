@@ -1,7 +1,7 @@
 // Full-viewport IoT Arcade shell: persistent top bar (ESP32, Camera, Pilot, Gallery, Scores)
 // + responsive 4x2 game menu + canvas games (Quickdraw, Capy Hop, Capy Chomp) + embedded games.
 // Arcade version shown at the bottom right of Settings. Add 0.1 here each time you release an update.
-const APP_VERSION = '2.1';
+const APP_VERSION = '2.2';
 document.getElementById('app-version').textContent = `v${APP_VERSION}`;
 
 const stageEl = document.getElementById('stage');
@@ -214,8 +214,10 @@ Input.onSpray = (down) => { hud.held = down; if (state.screen === 'embed') tellF
 Input.onAxes = ({ x, y }) => { if (state.screen === 'embed') tellFrame({ type: 'stick', x, y }); };
 Input.onFlick = () => { if (state.screen === 'embed') tellFrame({ type: 'flick' }); };
 // the camera only steers while the button is held (the LED is on); otherwise the gyro moves the cursor
-let ledOn = false;
-Camera.onLed = (payload) => { if (state.screen === 'embed' && ledOn) tellFrame({ type: 'led', ...payload }); };
+// The camera is only for Whack and Circle: it opens by itself there, and nothing else uses it (Spray Wall is tilt only)
+const CAMERA_GAMES = ['whack', 'circle'];
+let ledOn = false, autoCamera = false;
+Camera.onLed = (payload) => { if (state.screen === 'embed' && ledOn && CAMERA_GAMES.includes(state.meta?.id)) tellFrame({ type: 'led', ...payload }); };
 
 addEventListener('message', (e) => {
   if (frameEl.hidden || e.source !== frameEl.contentWindow) return;
@@ -241,6 +243,12 @@ frameEl.addEventListener('load', () => {
 // ------------------------------------------------------------ game flow
 function start(meta) {
   state.meta = meta;
+  if (CAMERA_GAMES.includes(meta.id)) {
+    if (!Camera.active) { Camera.start(); autoCamera = true; }
+  } else if (autoCamera) {
+    Camera.stop();
+    autoCamera = false;
+  }
   if (!meta.noPilot && !Pilot.current) return checkIn(() => start(meta));
   if (meta.href) {
     openEmbedded(meta);
@@ -286,6 +294,7 @@ function resume() {
 
 function toMenu() {
   if (!frameEl.hidden) closeEmbedded();
+  if (autoCamera) { Camera.stop(); autoCamera = false; }   // close the camera that Whack or Circle opened
   state.meta = null;
   go('menu');
   Input.send('MODE menu');

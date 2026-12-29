@@ -267,6 +267,11 @@ bool invertTilt() {
   return currentMode == "spraywall";
 }
 
+// Spray Wall (free paint) is steered by the tilt alone: no joystick, no camera
+bool tiltOnly() {
+  return currentMode == "spraywall";
+}
+
 // Capy Chomp and Nova Squadron use the joystick and the button only, never the gyro
 bool joyOnly() {
   return currentMode == "chomp" || currentMode == "nova";
@@ -345,7 +350,7 @@ void pollSensors(unsigned long now) {
   }
 
   // pick the sensor for this game; a board missing one falls back to the other
-  bool useJoy = hasStick && (!tiltGame() || !hasGyro || cursorGame() || joyOnly());
+  bool useJoy = hasStick && (!tiltGame() || !hasGyro || cursorGame() || joyOnly()) && !(tiltOnly() && hasGyro);
   bool useTilt = hasGyro && !joyOnly() && (tiltGame() || !hasStick);
   int x = 0, y = 0;
   if (useJoy) { x = jx; y = jy; }

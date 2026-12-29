@@ -71,7 +71,7 @@ Safari, Firefox and iPhones don't support Web Bluetooth.
 | Pong | click to serve | tilt to move the paddle |
 | Circle | push to move the reticle, click | tilt works too |
 | Nova Squadron | push to fly, click for ion pulse | not used |
-| Spray Wall | move the reticle with the joystick, hold click | tilt works too (inverted); Camera follows the LED while you hold click |
+| Spray Wall | hold click to spray | tilt to move the reticle (no joystick, no camera) |
 
 **Capy Hop and Pong are steered by tilting the board.** Everything else, menus included, uses the joystick. A board with no joystick uses the gyro everywhere instead. The sketch picks which one to send from the game the website tells it is running, so there is nothing to switch by hand.
 
