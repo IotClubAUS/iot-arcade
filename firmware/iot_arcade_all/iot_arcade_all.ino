@@ -278,9 +278,9 @@ void pollSensors(unsigned long now) {
   if (hasStick) {
     int rx = shape((analogRead(JOY_X_PIN) - midX) / 1700.0f);
     int ry = shape((analogRead(JOY_Y_PIN) - midY) / 1700.0f);
-    // turn the stick a quarter turn anticlockwise: what was south now reads east, north reads west
-    jx = ry;
-    jy = -rx;
+    // turn the stick a quarter turn clockwise: what was south now reads west, north reads east
+    jx = -ry;
+    jy = rx;
   }
   int16_t v[7];
   if (hasGyro && readGyro(v)) {

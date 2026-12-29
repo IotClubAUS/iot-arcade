@@ -79,7 +79,7 @@ Hold the joystick click for 3 seconds to pause. In Nova Squadron the guns aim an
 
 The board takes the resting position of the stick and gyro as the centre when you connect, so keep them still while you click **Connect ESP32**.
 
-The joystick is turned a quarter turn anticlockwise (south reads east). The tilt is turned a quarter turn clockwise (so a board lying on its side steers correctly). Change `TILT_TURNS_CW` near the top of the sketch to `0`, `2` or `3` for other mounting directions. If tilting still moves the wrong way, change `TILT_FLIP_X` or `TILT_FLIP_Y` (`TILT_SWAP` is on so forward/back is y and left/right is x).
+The joystick is turned a quarter turn clockwise (south reads west). The tilt is turned a quarter turn clockwise (so a board lying on its side steers correctly). Change `TILT_TURNS_CW` near the top of the sketch to `0`, `2` or `3` for other mounting directions. If tilting still moves the wrong way, change `TILT_FLIP_X` or `TILT_FLIP_Y` (`TILT_SWAP` is on so forward/back is y and left/right is x).
 
 ## Spray Wall firmware (different sketch)
 
