@@ -1462,7 +1462,7 @@ if(embedded){
     else if(m.type === 'pause' && state !== 'paused'){ beforePause = state; state = 'paused'; held.clear(); mouse.down = false; espHeld = false; }
     else if(m.type === 'resume' && state === 'paused'){ state = beforePause; ensureAudio(); }
     else if(m.type === 'stick' && stick){
-      stickX = clamp(+m.x || 0, -1, 1); stickY = clamp(+m.y || 0, -1, 1);
+      stickX = clamp(+m.x || 0, -1, 1); stickY = -clamp(+m.y || 0, -1, 1);   // up/down reversed for Nova only
       if(state === 'ready' && Math.hypot(stickX, stickY) > 0.5) beginMission();
     }
     else if(m.type === 'esp' && auto && state !== 'paused'){
