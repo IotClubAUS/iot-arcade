@@ -1,7 +1,7 @@
 // Full-viewport IoT Arcade shell: persistent top bar (ESP32, Camera, Pilot, Gallery, Scores)
 // + responsive 4x2 game menu + canvas games (Quickdraw, Capy Hop, Capy Chomp) + embedded games.
 // Arcade version shown at the bottom right of Settings. Add 0.1 here each time you release an update.
-const APP_VERSION = '1.6';
+const APP_VERSION = '1.7';
 document.getElementById('app-version').textContent = `v${APP_VERSION}`;
 
 const stageEl = document.getElementById('stage');
@@ -94,6 +94,10 @@ function syncPilotUi() {
 }
 
 function syncEspUi() {
+  const usbBtn = document.getElementById('connect-usb');
+  usbBtn.classList.toggle('tb-connected', Input.wired);
+  document.getElementById('usb-dot').className = Input.wired ? 'dot dot-live' : 'dot dot-dim';
+  document.getElementById('usb-label').textContent = Input.wired ? 'USB connected' : 'USB';
   if (Input.esp) {
     connectBtn.classList.add('tb-connected');
     connectBtn.classList.remove('tb-primary');
@@ -551,6 +555,7 @@ syncPilotUi();
 syncEspUi();
 syncSoundUi();
 go('menu');
+Input.autoSerial();   // a board that was allowed before and is plugged in connects by itself
 
 let last = performance.now();
 function loop(now) {

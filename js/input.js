@@ -169,15 +169,37 @@ const Input = (() => {
     api.onStatus(message);
   }
 
-  api.connectSerial = async () => {
+  // Ports the user has already allowed are opened by themselves: on page load and whenever the board is plugged in.
+  // The very first time the browser makes you pick the port once (it will not let a page open one unasked).
+  let autoOff = false;   // the user pressed USB to disconnect, so stay disconnected until they press it again
+  const ESP_USB_IDS = [0x303a, 0x10c4, 0x1a86, 0x0403];   // Espressif, CP210x, CH340, FTDI
+  api.autoSerial = async () => {
+    if (!navigator.serial || serial || api.esp || autoOff) return;
+    try {
+      const ports = await navigator.serial.getPorts();
+      const port = ports.find((p) => ESP_USB_IDS.includes(p.getInfo().usbVendorId)) || ports[0];
+      if (port) api.connectSerial(port);
+    } catch (e) { /* nothing to open */ }
+  };
+  if (navigator.serial) {
+    navigator.serial.addEventListener('connect', () => setTimeout(api.autoSerial, 500));
+    navigator.serial.addEventListener('disconnect', () => closeSerial('ESP32 USB cable unplugged.'));
+  }
+
+  api.connectSerial = async (known) => {
     if (!navigator.serial) {
       api.onStatus('This browser has no Web Serial. Use Chrome or Edge, or connect over Bluetooth.');
       return;
     }
-    if (serial) return closeSerial('USB disconnected.');
+    if (serial) {
+      if (known) return;
+      autoOff = true;
+      return closeSerial('USB disconnected.');
+    }
+    autoOff = false;
     try {
-      api.onStatus('Choose the ESP32 USB port in the list (close the Serial Monitor first).');
-      const port = await navigator.serial.requestPort();
+      if (!known) api.onStatus('Choose the ESP32 USB port in the list (close the Serial Monitor first).');
+      const port = known || await navigator.serial.requestPort();
       await port.open({ baudRate: 115200 });
       // some boards reset when the port opens, so do not hold the reset lines
       await port.setSignals({ dataTerminalReady: false, requestToSend: false }).catch(() => {});
@@ -218,7 +240,7 @@ const Input = (() => {
       })();
     } catch (err) {
       serial = null;
-      api.onStatus(`Could not open the USB port (${err.message}). Close the Serial Monitor and try again.`);
+      api.onStatus(`Could not open the USB port (${err.message}). Close the Serial Monitor and press USB.`);
     }
   };
 
